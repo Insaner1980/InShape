@@ -72,6 +72,31 @@ class JournalWorkoutCompletionTest {
         assertEquals(workout, repo.snapshot().active?.row?.id)
     }
 
+    @Test fun durationStillCountsAfterRemovingOrUndoingTheLastSet() = runBlocking {
+        val exercise = Exercise(name = "Bike")
+        repo.saveExercise(exercise)
+        for (remove in listOf(true, false)) {
+            val id = repo.startWorkout(StartSource.Empty)
+            val item = repo.addExercise(id, exercise.id)
+            val set = repo.addSet(item)
+            repo.saveSetDraft(set, reps = "10")
+            repo.markItemDone(item, 300)
+            repo.finishWorkout(id, WorkoutTiming(clearTimes = true))
+            val before = requireNotNull(repo.snapshot().workout(id))
+            assertNull(before.items.single().row.quickCompletedAt)
+            val edit = RecordedWorkoutEdit(
+                before.row.title, before.row.journalDate, before.row.note, null,
+                listOf(RecordedSetEdit(set, item, removed = remove, undone = !remove)), emptyMap(), emptyList(), emptySet()
+            )
+            repo.saveRecordedWorkout(id, before.row.revision, edit)
+            val saved = requireNotNull(repo.snapshot().workout(id))
+            assertTrue(saved.items.single().completedSets.isEmpty())
+            assertEquals(300L, saved.items.single().row.durationSeconds)
+            assertEquals(1, saved.performedCount)
+            assertTrue(saved.qualifiesForAttendance)
+        }
+    }
+
     @Test fun switchingExercisesKeepsDraftsAndAnInvalidDraftRollsBackAllResults() = runBlocking {
         val press = Exercise(name = "Leg press")
         val pulldown = Exercise(name = "Pulldown")

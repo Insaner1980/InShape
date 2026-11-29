@@ -74,9 +74,12 @@ data class Workout(val row: WorkoutEntity, val items: List<WorkoutItem>, val che
 internal val SessionItem.isPending: Boolean
     get() = disposition in setOf("PLANNED", "IN_PROGRESS", "INCOMPLETE")
 
+internal val SessionItem.hasNonSetResult: Boolean
+    get() = quickCompletedAt != null || (durationSeconds ?: 0) > 0
+
 data class WorkoutItem(val row: SessionItem, val sets: List<SessionSet>) {
     val completedSets: List<SessionSet> get() = sets.filter { it.completedAt != null }
-    val hasPerformedWork: Boolean get() = sets.any { it.completedAt != null } || row.quickCompletedAt != null
+    val hasPerformedWork: Boolean get() = sets.any { it.completedAt != null } || row.hasNonSetResult
 
     internal fun routineTarget(routineId: String, position: Int) = RoutineItem(
         id = "",

@@ -680,7 +680,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         val row = item(id)
         val performed =
             dao.sets().any { it.itemId == id && it.completedAt != null } ||
-                row.quickCompletedAt != null
+                row.hasNonSetResult
         requireUi(!performed || confirmPerformed, R.string.confirm_delete_work)
         deleteSessionItem(id)
         selectNext(row.workoutId)
@@ -1010,9 +1010,8 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
     private suspend fun updateRecordedDisposition(exercise: WorkoutItem) {
         val loggedSets = dao.sets().any { it.itemId == exercise.row.id && it.completedAt != null }
         val row = exercise.row
-        val hasOtherResults = row.quickCompletedAt != null || row.durationSeconds != null
         if (loggedSets && row.disposition != "DONE") dao.put(row.copy(disposition = "DONE"))
-        if (!loggedSets && exercise.completedSets.isNotEmpty() && !hasOtherResults) {
+        if (!loggedSets && exercise.completedSets.isNotEmpty() && !row.hasNonSetResult) {
             dao.put(row.copy(disposition = "INCOMPLETE"))
         }
     }

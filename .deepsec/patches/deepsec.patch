@@ -1,8 +1,7 @@
 diff --git a/dist/cli.mjs b/dist/cli.mjs
-index 6245781287e188a088b157764e3b450923c4d1bf..c4edf0d57fc3b6a8c8a28f6399a9f20094ce84ab 100644
 --- a/dist/cli.mjs
 +++ b/dist/cli.mjs
-@@ -66556,6 +66556,9 @@ async function* scanProject(projectId, opts = {}) {
+@@ -66556,6 +66556,9 @@
          }
          const _stat = fs3.statSync(path5.join(root, relPath));
          const hash = crypto3.createHash("sha256").update(content).digest("hex");
@@ -12,7 +11,7 @@ index 6245781287e188a088b157764e3b450923c4d1bf..c4edf0d57fc3b6a8c8a28f6399a9f200
          record.lastScannedAt = (/* @__PURE__ */ new Date()).toISOString();
          record.lastScannedRunId = runId;
          record.fileHash = hash;
-@@ -69024,6 +69024,17 @@ function resolveCodexPaths() {
+@@ -69027,6 +69030,17 @@
    }
  }
  var CODEX_ENV_ALLOWLIST = /* @__PURE__ */ new Set([
@@ -30,7 +29,7 @@ index 6245781287e188a088b157764e3b450923c4d1bf..c4edf0d57fc3b6a8c8a28f6399a9f200
    // Shell + locale
    "PATH",
    "HOME",
-@@ -69064,7 +69075,7 @@ function buildCodexEnv(extras) {
+@@ -69067,7 +69081,7 @@
    const env3 = {};
    for (const [k2, v2] of Object.entries(process.env)) {
      if (typeof v2 !== "string") continue;
@@ -39,18 +38,18 @@ index 6245781287e188a088b157764e3b450923c4d1bf..c4edf0d57fc3b6a8c8a28f6399a9f200
        env3[k2] = v2;
      }
    }
-@@ -69088,6 +69099,10 @@ function buildGatewayProviderConfig(baseUrl) {
-   return providerConfig;
+@@ -69095,6 +69109,10 @@
+   return haveApiToken ? null : findCodexSubscriptionAuth();
  }
- function buildCodexInvocation() {
+ function buildCodexInvocation(requestedCyberAccessProgram) {
 +  const windowsSandbox = process.env.DEEPSEC_WINDOWS_SANDBOX ?? "mxc";
 +  if (process.platform === "win32" && !["mxc", "elevated", "unelevated"].includes(windowsSandbox)) {
 +    throw new Error("DEEPSEC_WINDOWS_SANDBOX must be mxc, elevated, or unelevated.");
 +  }
-   const haveApiToken = !!(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-   const subscriptionHome = haveApiToken ? null : findCodexSubscriptionAuth();
+   const subscriptionHome = findCodexSubscriptionHome();
    const codexHome = makeCodexHome();
-@@ -69106,6 +69121,7 @@ function buildCodexInvocation() {
+   if (subscriptionHome) {
+@@ -69112,6 +69130,7 @@
      if (!process.env.RUST_LOG) extras.RUST_LOG = "info";
    }
    const pluginLockdown = {
@@ -58,7 +57,7 @@ index 6245781287e188a088b157764e3b450923c4d1bf..c4edf0d57fc3b6a8c8a28f6399a9f200
      features: {
        plugins: false,
        remote_plugin: false
-@@ -79544,6 +79563,7 @@ async function revalidateCommand(opts) {
+@@ -79700,6 +79719,7 @@ async function revalidateCommand(opts) {
    if (result.revalidated === 0 && !opts.force) {
      console.log(
        `  ${DIM}Tip: pass ${RESET}${BOLD}--force${RESET}${DIM} to revalidate findings again (e.g. after fixes).${RESET}`

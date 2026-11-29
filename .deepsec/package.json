@@ -19,6 +19,6 @@
     "deepsec:report:custom": "pnpm run deepsec:report"
   },
   "dependencies": {
-    "deepsec": "2.3.9"
+    "deepsec": "2.3.16"
   }
 }

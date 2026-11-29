@@ -3,10 +3,7 @@ package com.emmah.inshape.health
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LockOpen
@@ -18,13 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -34,7 +33,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.emmah.inshape.AppContainer
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
-import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.Preferences
 import com.emmah.inshape.data.Workout
@@ -60,43 +58,49 @@ import kotlinx.coroutines.ensureActive
 // Slot content: siblings use the caller's layout and spacing, so there is no single modifier root.
 @Suppress("ModifierMissing", "ktlint:compose:modifier-missing-check")
 @Composable
-fun ColumnScope.HealthSettings(data: JournalSnapshot, vm: JournalViewModel) {
+internal fun ColumnScope.HealthSettings(
+    data: JournalSnapshot,
+    vm: JournalViewModel,
+    isAvailable: () -> Boolean = {
+        vm.container.integrationsEnabled && vm.container.healthGateway.availability() == HealthConnectClient.SDK_AVAILABLE
+    },
+    readGrants: suspend () -> Set<String> = vm.container.healthGateway::grants
+) {
     val context = LocalContext.current
-    var grants by remember { mutableStateOf(emptySet<String>()) }
-    var sources by remember { mutableStateOf(emptyList<String>()) }
     var refreshGeneration by remember { mutableIntStateOf(0) }
-    var refreshFailed by remember { mutableStateOf(false) }
     var settingsOpenFailed by remember { mutableStateOf(false) }
     var heldRemoval by remember { mutableStateOf<String?>(null) }
-    val gateway = vm.container.healthGateway
-    val available =
-        gateway.availability() == HealthConnectClient.SDK_AVAILABLE &&
-            vm.container.integrationsEnabled
-    LaunchedEffect(available, data.preferences.readHeartRate, refreshGeneration) {
-        sources = emptyList()
-        if (!available) {
-            grants = emptySet()
-            return@LaunchedEffect
-        }
+    val available = isAvailable()
+    var grants by remember(available, refreshGeneration) { mutableStateOf<Set<String>?>(null) }
+    var refreshFailed by remember(available, refreshGeneration) { mutableStateOf(false) }
+    val latestReadGrants by rememberUpdatedState(readGrants)
+    LaunchedEffect(available, refreshGeneration) {
+        if (!available) return@LaunchedEffect
         try {
-            val currentGrants = gateway.grants()
+            val currentGrants = latestReadGrants()
             coroutineContext.ensureActive()
             grants = currentGrants
-            if (data.preferences.readHeartRate && HealthCapability.HEART.permission in currentGrants) {
-                val context = gateway.readContext(
-                    Preferences(readHeartRate = true),
-                    ZonedDateTime.now(vm.container.clock)
-                )
-                coroutineContext.ensureActive()
-                sources = context.heartSources
-            }
-            refreshFailed = false
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             coroutineContext.ensureActive()
-            grants = emptySet()
             refreshFailed = true
+        }
+    }
+    val hasHeartRateAccess = data.preferences.readHeartRate && grants?.contains(HealthCapability.HEART.permission) == true
+    var sources by remember(hasHeartRateAccess, refreshGeneration) { mutableStateOf(emptyList<String>()) }
+    var sourcesFailed by remember(hasHeartRateAccess, refreshGeneration) { mutableStateOf(false) }
+    LaunchedEffect(hasHeartRateAccess, refreshGeneration) {
+        if (!hasHeartRateAccess) return@LaunchedEffect
+        try {
+            val health = vm.container.healthGateway.readContext(Preferences(readHeartRate = true), ZonedDateTime.now(vm.container.clock))
+            coroutineContext.ensureActive()
+            sources = health.heartSources
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            coroutineContext.ensureActive()
+            sourcesFailed = true
         }
     }
     val request =
@@ -115,7 +119,7 @@ fun ColumnScope.HealthSettings(data: JournalSnapshot, vm: JournalViewModel) {
             color = InShapeTheme.colors.textSecondary
         )
     }
-    HealthCapabilitiesCard(data.preferences, vm, available, grants, { request.launch(it) }) {
+    HealthCapabilitiesCard(data.preferences, vm, available, grants, refreshFailed, { request.launch(it) }) {
         try {
             context.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
             settingsOpenFailed = false
@@ -123,7 +127,6 @@ fun ColumnScope.HealthSettings(data: JournalSnapshot, vm: JournalViewModel) {
             settingsOpenFailed = true
         }
     }
-    val hasHeartRateAccess = data.preferences.readHeartRate && HealthCapability.HEART.permission in grants
     if (available && hasHeartRateAccess && sources.isNotEmpty()) {
         SelectField(
             stringResource(R.string.heart_rate_source),
@@ -157,7 +160,7 @@ fun ColumnScope.HealthSettings(data: JournalSnapshot, vm: JournalViewModel) {
             HealthSyncWorker.enqueue(context, retryNow = true)
         }, enabled = available)
         if (available && data.outbox.any { it.operation == "DELETE" } &&
-            HealthCapability.SHARE.permission !in grants
+            grants?.contains(HealthCapability.SHARE.permission) == false
         ) {
             OutlineButton(stringResource(R.string.allow_removals), {
                 request.launch(setOf(HealthCapability.SHARE.permission))
@@ -182,7 +185,7 @@ fun ColumnScope.HealthSettings(data: JournalSnapshot, vm: JournalViewModel) {
             heldRemoval = state.workoutId
         }, enabled = available, color = InShapeTheme.colors.error, icon = Icons.Outlined.Delete)
     }
-    if (available && refreshFailed) {
+    if (available && (refreshFailed || sourcesFailed)) {
         Text(
             stringResource(R.string.health_unreachable),
             style = MaterialTheme.typography.bodySmall,
@@ -217,7 +220,8 @@ private fun HealthCapabilitiesCard(
     preferences: Preferences,
     vm: JournalViewModel,
     available: Boolean,
-    grants: Set<String>,
+    grants: Set<String>?,
+    refreshFailed: Boolean,
     requestPermission: (Set<String>) -> Unit,
     openSettings: () -> Unit
 ) {
@@ -226,31 +230,60 @@ private fun HealthCapabilitiesCard(
     ListCard {
         capabilities.forEach { capability ->
             item {
-                val enabled = capability.enabled(preferences)
-                val needsGrant = available && capability.permission !in grants
-                ListRow(
-                    if (capability ==
-                        HealthCapability.HEART
-                    ) {
-                        stringResource(R.string.latest_heart_rate)
-                    } else {
-                        stringResource(capability.label)
-                    },
-                    titleStyle = MaterialTheme.typography.bodyLarge,
-                    subtitle = if (enabled && needsGrant) stringResource(R.string.permission_needed) else null,
-                    trailing = {
-                        InShapeSwitch(enabled, { checked ->
-                            vm.write {
-                                updatePreferences(capability.change(snapshot().preferences, checked))
-                            }
-                            if (checked && needsGrant) requestPermission(setOf(capability.permission))
-                        }, stringResource(capability.label), enabled = available || enabled)
+                val requested = capability.enabled(preferences)
+                val grant = grants?.contains(capability.permission)
+                val effective = requested && grant == true
+                val needsGrant = requested && grant == false
+                val statusText = stringResource(
+                    when {
+                        !available || refreshFailed -> R.string.health_capability_unavailable
+                        grant == null -> R.string.health_permission_checking
+                        needsGrant -> R.string.permission_needed
+                        effective -> R.string.health_capability_enabled
+                        else -> R.string.health_capability_disabled
                     }
                 )
-                if (enabled && needsGrant) {
-                    TextAction(stringResource(R.string.allow_access), {
-                        requestPermission(setOf(capability.permission))
-                    }, icon = Icons.Outlined.LockOpen)
+                val label = stringResource(capability.label)
+                val setPreference: (Boolean) -> Unit = { checked ->
+                    vm.write { updatePreferences(capability.change(snapshot().preferences, checked)) }
+                }
+                ListRow(
+                    if (capability == HealthCapability.HEART) stringResource(R.string.latest_heart_rate) else label,
+                    titleStyle = MaterialTheme.typography.bodyLarge,
+                    subtitle = statusText,
+                    trailing = {
+                        InShapeSwitch(
+                            effective,
+                            { checked ->
+                                setPreference(checked)
+                                if (checked && grant == false) {
+                                    requestPermission(setOf(capability.permission))
+                                }
+                            },
+                            label,
+                            Modifier.semantics { stateDescription = statusText },
+                            enabled = grant != null && !needsGrant
+                        )
+                    }
+                )
+                if (requested && !effective) {
+                    ResponsiveRow {
+                        if (needsGrant) {
+                            val requestLabel = stringResource(R.string.health_allow_named_access, label)
+                            TextAction(
+                                stringResource(R.string.allow_access),
+                                { requestPermission(setOf(capability.permission)) },
+                                Modifier.semantics { contentDescription = requestLabel },
+                                icon = Icons.Outlined.LockOpen
+                            )
+                        }
+                        val disableLabel = stringResource(R.string.health_disable_named_access, label)
+                        TextAction(
+                            stringResource(R.string.health_disable_access),
+                            { setPreference(false) },
+                            Modifier.semantics { contentDescription = disableLabel }
+                        )
+                    }
                 }
             }
         }

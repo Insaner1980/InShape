@@ -206,6 +206,7 @@ class MusicPlaybackTest {
         runBlocking {
             val store = container.music
             val songs = withTimeout(20_000) { store.catalog.first { it.songs.size == 7 } }.songs.filter { it.available }
+            val libraryBeforeMusicEdits = container.repository.snapshot().exercises
             val name = "Music verification playlist"
             val first = songs[0]
             val second = songs[1]
@@ -232,7 +233,7 @@ class MusicPlaybackTest {
 
                 val snapshot = container.repository.snapshot()
                 assertTrue(snapshot.workouts.isEmpty())
-                assertTrue(snapshot.exercises.isEmpty())
+                assertEquals(libraryBeforeMusicEdits, snapshot.exercises)
                 container.backups.createBackup(Uri.fromFile(archive))
                 container.backups.validateBackup(Uri.fromFile(archive)).use {
                     container.backups.replaceJournal(it, it.identity)

@@ -30,150 +30,6 @@ private fun com.emmah.inshape.demo.LoadedDemoScreen(host: com.emmah.inshape.demo
     - vm: UNSTABLE (has mutable properties or unstable members)
 
 @Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantImportScreen(equipment: kotlin.Boolean, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onSettings: kotlin.Function0<kotlin.Unit>, onSave: kotlin.Function2<kotlin.String?, kotlin.Boolean, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - equipment: STABLE (primitive type)
-    - data: RUNTIME (requires runtime check)
-    - vm: UNSTABLE (has mutable properties or unstable members)
-    - onSettings: STABLE (function type)
-    - onSave: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantMemories(memories: kotlin.collections.List<com.emmah.inshape.data.AssistantMemory>, vm: com.emmah.inshape.JournalViewModel, acknowledge: kotlin.Boolean): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - memories: RUNTIME (requires runtime check)
-    - vm: UNSTABLE (has mutable properties or unstable members)
-    - acknowledge: STABLE (primitive type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantMicrophone(gateway: com.emmah.inshape.feature.assistant.AssistantGateway, exerciseHint: kotlin.String, blocked: kotlin.Boolean, music: com.emmah.inshape.feature.music.MusicPlayback?, onResult: kotlin.Function2<kotlin.String?, kotlin.String?, kotlin.Unit>, content: @[Composable] androidx.compose.runtime.internal.ComposableFunction1<@[ParameterName(name = \): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - gateway: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - exerciseHint: STABLE (String is immutable)
-    - blocked: STABLE (primitive type)
-    - music: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - onResult: STABLE (function type)
-    - content: STABLE (composable function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantReview(container: com.emmah.inshape.AppContainer, data: com.emmah.inshape.data.JournalSnapshot, workout: com.emmah.inshape.data.Workout, item: com.emmah.inshape.data.WorkoutItem, music: com.emmah.inshape.feature.music.MusicPlayback?, onSettings: kotlin.Function0<kotlin.Unit>, onDismiss: kotlin.Function0<kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - container: UNSTABLE (has mutable properties or unstable members)
-    - data: RUNTIME (requires runtime check)
-    - workout: RUNTIME (requires runtime check)
-    - item: RUNTIME (requires runtime check)
-    - music: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - onSettings: STABLE (function type)
-    - onDismiss: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantSettings(credentials: com.emmah.inshape.feature.assistant.AssistantCredentials?, gateway: com.emmah.inshape.feature.assistant.AssistantGateway, vm: com.emmah.inshape.JournalViewModel, memories: kotlin.collections.List<com.emmah.inshape.data.AssistantMemory>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - credentials: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - gateway: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - vm: UNSTABLE (has mutable properties or unstable members)
-    - memories: RUNTIME (requires runtime check)
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.AssistantUsageDetails(entries: kotlin.collections.List<com.emmah.inshape.feature.assistant.UsageEntry>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - entries: RUNTIME (requires runtime check)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.AssistantVoiceSettings(): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.EquipmentReviewForm(card: com.emmah.inshape.feature.assistant.ImportedCard, exercises: kotlin.collections.List<com.emmah.inshape.data.Exercise>, existing: com.emmah.inshape.data.Exercise?, onEdit: kotlin.Function1<com.emmah.inshape.feature.assistant.ImportedCard, kotlin.Unit>, onSelect: kotlin.Function1<com.emmah.inshape.data.Exercise?, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - card: STABLE (class with no mutable properties)
-    - exercises: RUNTIME (requires runtime check)
-    - existing: RUNTIME (requires runtime check)
-    - onEdit: STABLE (function type)
-    - onSelect: STABLE (function type)
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.ImportExercisePicker(label: kotlin.String, exercises: kotlin.collections.List<com.emmah.inshape.data.Exercise>, exclusion: kotlin.Boolean, onSelect: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - label: STABLE (String is immutable)
-    - exercises: RUNTIME (requires runtime check)
-    - exclusion: STABLE (primitive type)
-    - onSelect: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.JournalEvidenceScreen(data: com.emmah.inshape.data.JournalSnapshot, today: java.time.LocalDate, exerciseId: kotlin.String?, workoutId: kotlin.String?, onWorkout: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - data: RUNTIME (requires runtime check)
-    - today: UNSTABLE (Java class; stability cannot be inferred)
-    - exerciseId: STABLE (class with no mutable properties)
-    - workoutId: STABLE (class with no mutable properties)
-    - onWorkout: STABLE (function type)
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.ProgramRowForm(row: com.emmah.inshape.feature.assistant.ImportedRow, exercises: kotlin.collections.List<com.emmah.inshape.data.Exercise>, onEdit: kotlin.Function1<com.emmah.inshape.feature.assistant.ImportedRow, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - row: RUNTIME (requires runtime check)
-    - exercises: RUNTIME (requires runtime check)
-    - onEdit: STABLE (function type)
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.ReviewWorkoutProposal(item: com.emmah.inshape.data.WorkoutItem, proposal: com.emmah.inshape.feature.assistant.WorkoutReview, onEdit: kotlin.Function1<com.emmah.inshape.feature.assistant.WorkoutReview, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - item: RUNTIME (requires runtime check)
-    - proposal: RUNTIME (requires runtime check)
-    - onEdit: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.RoutineProposalScreen(data: com.emmah.inshape.data.JournalSnapshot, workout: com.emmah.inshape.data.Workout?, vm: com.emmah.inshape.JournalViewModel, onSave: kotlin.Function1<kotlin.String?, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - data: RUNTIME (requires runtime check)
-    - workout: RUNTIME (requires runtime check)
-    - vm: UNSTABLE (has mutable properties or unstable members)
-    - onSave: STABLE (function type)
-
-@Composable
-private fun com.emmah.inshape.feature.assistant.SecureCredentialEntry(): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-
-@Composable
-internal fun com.emmah.inshape.feature.assistant.WorkoutSpeech(workoutId: kotlin.String, item: com.emmah.inshape.data.WorkoutItem, gateway: com.emmah.inshape.feature.assistant.AssistantGateway, music: com.emmah.inshape.feature.music.MusicPlayback?): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - workoutId: STABLE (String is immutable)
-    - item: RUNTIME (requires runtime check)
-    - gateway: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - music: UNKNOWN (interface or non-final class; concrete implementation unknown)
-
-@Composable
 public fun com.emmah.inshape.feature.checkin.BodyLevelPills(pain: kotlin.Int?, stiffness: kotlin.Int?, modifier: androidx.compose.ui.Modifier): kotlin.Unit
   skippable: true
   restartable: true
@@ -228,6 +84,26 @@ private fun com.emmah.inshape.feature.checkin.LegacyNoteConflict(sessionNote: ko
     - sessionNote: STABLE (String is immutable)
     - onKeepDraft: STABLE (function type)
     - onKeepCurrent: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.checkin.PainAreaEditor(row: com.emmah.inshape.data.BodyObservation, previous: com.emmah.inshape.data.BodyObservation?, hasLegacyNote: kotlin.Boolean, existing: kotlin.Boolean, saving: kotlin.Boolean, onClose: kotlin.Function0<kotlin.Unit>, onAccept: kotlin.Function1<com.emmah.inshape.data.BodyObservation, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - row: STABLE (class with no mutable properties)
+    - previous: STABLE (class with no mutable properties)
+    - hasLegacyNote: STABLE (primitive type)
+    - existing: STABLE (primitive type)
+    - saving: STABLE (primitive type)
+    - onClose: STABLE (function type)
+    - onAccept: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.checkin.PainAreaSummary(row: com.emmah.inshape.data.BodyObservation): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - row: STABLE (class with no mutable properties)
 
 @Composable
 internal fun com.emmah.inshape.feature.checkin.PainInput(checkInId: kotlin.String, observations: kotlin.collections.List<com.emmah.inshape.data.BodyObservation>, saving: kotlin.Boolean, onChange: kotlin.Function1<kotlin.collections.List<com.emmah.inshape.data.BodyObservation>, kotlin.Unit>, legacyNoteRegions: kotlin.collections.List<kotlin.String>, previous: kotlin.collections.List<com.emmah.inshape.data.BodyObservation>): kotlin.Unit
@@ -288,7 +164,7 @@ private fun com.emmah.inshape.feature.history.HistoryMonthSheet(selectedMonth: j
     - onSelect: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.feature.history.HistoryScreen(data: com.emmah.inshape.data.JournalSnapshot, today: java.time.LocalDate, vm: com.emmah.inshape.JournalViewModel, onOpen: kotlin.Function1<kotlin.String, kotlin.Unit>, onPast: kotlin.Function1<kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier, initialView: kotlin.String, initialExerciseId: kotlin.String?, onQuestions: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
+public fun com.emmah.inshape.feature.history.HistoryScreen(data: com.emmah.inshape.data.JournalSnapshot, today: java.time.LocalDate, vm: com.emmah.inshape.JournalViewModel, onOpen: kotlin.Function1<kotlin.String, kotlin.Unit>, onPast: kotlin.Function1<kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier, initialView: kotlin.String, initialExerciseId: kotlin.String?, initialDate: kotlin.String?): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -300,20 +176,60 @@ public fun com.emmah.inshape.feature.history.HistoryScreen(data: com.emmah.insha
     - modifier: STABLE (marked @Stable or @Immutable)
     - initialView: STABLE (String is immutable)
     - initialExerciseId: STABLE (class with no mutable properties)
-    - onQuestions: STABLE (function type)
+    - initialDate: STABLE (class with no mutable properties)
 
 @Composable
-private fun com.emmah.inshape.feature.history.HistorySummary(value: kotlin.String, label: kotlin.String, modifier: androidx.compose.ui.Modifier, labelStyle: androidx.compose.ui.text.TextStyle): kotlin.Unit
+private fun com.emmah.inshape.feature.history.RecordedExerciseFields(exercise: com.emmah.inshape.data.WorkoutItem, edits: kotlin.collections.Map<kotlin.String, com.emmah.inshape.data.RecordedSetEdit>, duration: kotlin.String, saving: kotlin.Boolean, onSet: kotlin.Function1<com.emmah.inshape.data.RecordedSetEdit, kotlin.Unit>, onDuration: kotlin.Function1<kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
   skippable: true
   restartable: true
   params:
-    - value: STABLE (String is immutable)
-    - label: STABLE (String is immutable)
+    - exercise: RUNTIME (requires runtime check)
+    - edits: RUNTIME (requires runtime check)
+    - duration: STABLE (String is immutable)
+    - saving: STABLE (primitive type)
+    - onSet: STABLE (function type)
+    - onDuration: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
-    - labelStyle: STABLE (marked @Stable or @Immutable)
 
 @Composable
-private fun com.emmah.inshape.feature.history.WorkoutDetailCheckIns(workout: com.emmah.inshape.data.Workout, uses24Hours: kotlin.Boolean, onCheckIn: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.history.RecordedExercisePicker(data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, excluded: kotlin.collections.Set<kotlin.String>, onDismiss: kotlin.Function0<kotlin.Unit>, onChoose: kotlin.Function2<com.emmah.inshape.data.Exercise, kotlin.String?, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - data: RUNTIME (requires runtime check)
+    - vm: UNSTABLE (has mutable properties or unstable members)
+    - excluded: RUNTIME (requires runtime check)
+    - onDismiss: STABLE (function type)
+    - onChoose: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.history.RecordedSetFields(input: com.emmah.inshape.data.RecordedSetEdit, number: kotlin.Int, basis: com.emmah.inshape.data.MeasurementBasis, perSide: kotlin.Boolean, completed: kotlin.Boolean, saving: kotlin.Boolean, onSet: kotlin.Function1<com.emmah.inshape.data.RecordedSetEdit, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - input: STABLE (class with no mutable properties)
+    - number: STABLE (primitive type)
+    - basis: STABLE (class with no mutable properties)
+    - perSide: STABLE (primitive type)
+    - completed: STABLE (primitive type)
+    - saving: STABLE (primitive type)
+    - onSet: STABLE (function type)
+
+@Composable
+public fun com.emmah.inshape.feature.history.RecordedSetFields.Fields(modifier: androidx.compose.ui.Modifier): kotlin.Unit
+  skippable: false
+  restartable: false
+  params:
+    - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+public fun com.emmah.inshape.feature.history.RecordedSetFields.SetMenu(): kotlin.Unit
+  skippable: false
+  restartable: false
+  params:
+
+@Composable
+internal fun com.emmah.inshape.feature.history.WorkoutDetailCheckIns(workout: com.emmah.inshape.data.Workout, uses24Hours: kotlin.Boolean, onCheckIn: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -322,28 +238,16 @@ private fun com.emmah.inshape.feature.history.WorkoutDetailCheckIns(workout: com
     - onCheckIn: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.history.WorkoutDetailExercises(workout: com.emmah.inshape.data.Workout, vm: com.emmah.inshape.JournalViewModel, editing: kotlin.Boolean, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - workout: RUNTIME (requires runtime check)
-    - vm: UNSTABLE (has mutable properties or unstable members)
-    - editing: STABLE (primitive type)
-    - onExercise: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.history.WorkoutDetailScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, actions: com.emmah.inshape.feature.history.WorkoutDetailMenu, onCheckIn: kotlin.Function1<kotlin.String, kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+internal fun com.emmah.inshape.feature.history.WorkoutDetailScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onRepeat: kotlin.Function0<kotlin.Unit>, onCheckIn: kotlin.Function1<kotlin.String, kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - id: STABLE (String is immutable)
     - data: RUNTIME (requires runtime check)
     - vm: UNSTABLE (has mutable properties or unstable members)
-    - actions: STABLE (class with no mutable properties)
+    - onRepeat: STABLE (function type)
     - onCheckIn: STABLE (function type)
-    - onDelete: STABLE (function type)
-    - onExercise: STABLE (function type)
-    - modifier: STABLE (marked @Stable or @Immutable)
+    - onBack: STABLE (function type)
 
 @Composable
 private fun com.emmah.inshape.feature.library.EquipmentThumbnail(resource: kotlin.Int, size: androidx.compose.ui.unit.Dp, ioDispatcher: kotlinx.coroutines.CoroutineDispatcher): kotlin.Unit
@@ -386,13 +290,16 @@ private fun com.emmah.inshape.feature.library.ExerciseLinks(exercise: com.emmah.
     - onError: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.library.ExercisePhotoPlaceholder(artwork: kotlin.Int, canAddPhoto: kotlin.Boolean, onAdd: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.library.ExercisePhotos(equipmentName: kotlin.String, exerciseName: kotlin.String, photos: kotlin.collections.List<com.emmah.inshape.data.PhotoAsset>, store: com.emmah.inshape.media.PhotoStore, modifier: androidx.compose.ui.Modifier, onRemove: kotlin.Function1<com.emmah.inshape.data.PhotoAsset, kotlin.Unit>?): kotlin.Unit
   skippable: true
   restartable: true
   params:
-    - artwork: STABLE (primitive type)
-    - canAddPhoto: STABLE (primitive type)
-    - onAdd: STABLE (function type)
+    - equipmentName: STABLE (String is immutable)
+    - exerciseName: STABLE (String is immutable)
+    - photos: RUNTIME (requires runtime check)
+    - store: UNSTABLE (has mutable properties or unstable members)
+    - modifier: STABLE (marked @Stable or @Immutable)
+    - onRemove: STABLE (function type)
 
 @Composable
 public fun com.emmah.inshape.feature.library.ExercisePicker(data: com.emmah.inshape.data.JournalSnapshot, photos: com.emmah.inshape.media.PhotoStore, onChoose: kotlin.Function1<kotlin.String, kotlin.Unit>, onCreate: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
@@ -446,6 +353,14 @@ private fun com.emmah.inshape.feature.library.LibraryExerciseRow(exercise: com.e
     - onClick: STABLE (function type)
 
 @Composable
+private fun com.emmah.inshape.feature.library.LibraryHeader(creatingRoutine: kotlin.Boolean, onCreate: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - creatingRoutine: STABLE (primitive type)
+    - onCreate: STABLE (function type)
+
+@Composable
 private fun com.emmah.inshape.feature.library.LibraryRoutines(data: com.emmah.inshape.data.JournalSnapshot, onRoutine: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
@@ -454,7 +369,7 @@ private fun com.emmah.inshape.feature.library.LibraryRoutines(data: com.emmah.in
     - onRoutine: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.feature.library.LibraryScreen(data: com.emmah.inshape.data.JournalSnapshot, onExercise: kotlin.Function1<kotlin.String, kotlin.Unit>, onRoutine: kotlin.Function1<kotlin.String, kotlin.Unit>, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, onProgram: kotlin.Function1<kotlin.String, kotlin.Unit>?, onRoutineProposal: kotlin.Function0<kotlin.Unit>?, onImport: kotlin.Function1<kotlin.String, kotlin.Unit>?): kotlin.Unit
+public fun com.emmah.inshape.feature.library.LibraryScreen(data: com.emmah.inshape.data.JournalSnapshot, onExercise: kotlin.Function1<kotlin.String, kotlin.Unit>, onRoutine: kotlin.Function1<kotlin.String, kotlin.Unit>, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, onProgram: kotlin.Function1<kotlin.String, kotlin.Unit>?): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -464,8 +379,6 @@ public fun com.emmah.inshape.feature.library.LibraryScreen(data: com.emmah.insha
     - vm: UNSTABLE (has mutable properties or unstable members)
     - modifier: STABLE (marked @Stable or @Immutable)
     - onProgram: STABLE (function type)
-    - onRoutineProposal: STABLE (function type)
-    - onImport: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.library.NotifyEditorCreation(vm: com.emmah.inshape.JournalViewModel, key: kotlin.String, origin: kotlin.String, submission: com.emmah.inshape.JournalSubmission?, onCreate: kotlin.Function1<kotlin.String, kotlin.Unit>, isVisible: kotlin.Function1<kotlin.String, kotlin.Boolean>): kotlin.Unit
@@ -674,7 +587,18 @@ private fun com.emmah.inshape.feature.music.MusicEditor(title: kotlin.String, on
     - content: STABLE (composable function type)
 
 @Composable
-private fun com.emmah.inshape.feature.music.MusicFolderActions(expanded: kotlin.Boolean, onExpandedChange: kotlin.Function1<kotlin.Boolean, kotlin.Unit>, canChoose: kotlin.Boolean, canRefresh: kotlin.Boolean, onChoose: kotlin.Function0<kotlin.Unit>, onRefresh: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.music.MusicHome(store: com.emmah.inshape.feature.music.MusicStore, playback: com.emmah.inshape.feature.music.MusicPlayback, onPlaylist: kotlin.Function1<kotlin.String, kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>, fixture: com.emmah.inshape.feature.music.MusicCatalog?): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - store: UNSTABLE (has mutable properties or unstable members)
+    - playback: UNKNOWN (interface or non-final class; concrete implementation unknown)
+    - onPlaylist: STABLE (function type)
+    - onBack: STABLE (function type)
+    - fixture: RUNTIME (requires runtime check)
+
+@Composable
+private fun com.emmah.inshape.feature.music.MusicHomeActions(expanded: kotlin.Boolean, onExpandedChange: kotlin.Function1<kotlin.Boolean, kotlin.Unit>, canChoose: kotlin.Boolean, canRefresh: kotlin.Boolean, onChoose: kotlin.Function0<kotlin.Unit>, onRefresh: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -684,19 +608,6 @@ private fun com.emmah.inshape.feature.music.MusicFolderActions(expanded: kotlin.
     - canRefresh: STABLE (primitive type)
     - onChoose: STABLE (function type)
     - onRefresh: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.music.MusicHome(store: com.emmah.inshape.feature.music.MusicStore, playback: com.emmah.inshape.feature.music.MusicPlayback, onPlaylist: kotlin.Function1<kotlin.String, kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>, fixture: com.emmah.inshape.feature.music.MusicCatalog?, onPlaylistAssistant: kotlin.Function0<kotlin.Unit>?, onEnergy: kotlin.Function1<kotlin.String, kotlin.Unit>?): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - store: UNSTABLE (has mutable properties or unstable members)
-    - playback: UNKNOWN (interface or non-final class; concrete implementation unknown)
-    - onPlaylist: STABLE (function type)
-    - onBack: STABLE (function type)
-    - fixture: RUNTIME (requires runtime check)
-    - onPlaylistAssistant: STABLE (function type)
-    - onEnergy: STABLE (function type)
 
 @Composable
 private fun com.emmah.inshape.feature.music.MusicHomeEmptyState(needsFolder: kotlin.Boolean, selectedTab: kotlin.Int, playlistsEmpty: kotlin.Boolean, songsEmpty: kotlin.Boolean, hasSearch: kotlin.Boolean, onChooseFolder: kotlin.Function0<kotlin.Unit>, onNewPlaylist: kotlin.Function0<kotlin.Unit>): kotlin.Unit
@@ -779,18 +690,7 @@ private fun com.emmah.inshape.feature.music.PlaybackTime(state: com.emmah.inshap
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
-internal fun com.emmah.inshape.feature.music.PlaylistAssistantScreen(app: com.emmah.inshape.AppContainer, previousWorkout: com.emmah.inshape.data.Workout?, playlistId: kotlin.String?, onSettings: kotlin.Function0<kotlin.Unit>, onSave: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - app: UNSTABLE (has mutable properties or unstable members)
-    - previousWorkout: RUNTIME (requires runtime check)
-    - playlistId: STABLE (class with no mutable properties)
-    - onSettings: STABLE (function type)
-    - onSave: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.music.PlaylistDetail(id: kotlin.String, store: com.emmah.inshape.feature.music.MusicStore, playback: com.emmah.inshape.feature.music.MusicPlayback, onBack: kotlin.Function0<kotlin.Unit>, fixture: com.emmah.inshape.feature.music.MusicCatalog?, onAssistant: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
+internal fun com.emmah.inshape.feature.music.PlaylistDetail(id: kotlin.String, store: com.emmah.inshape.feature.music.MusicStore, playback: com.emmah.inshape.feature.music.MusicPlayback, onBack: kotlin.Function0<kotlin.Unit>, fixture: com.emmah.inshape.feature.music.MusicCatalog?): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -799,7 +699,6 @@ internal fun com.emmah.inshape.feature.music.PlaylistDetail(id: kotlin.String, s
     - playback: UNKNOWN (interface or non-final class; concrete implementation unknown)
     - onBack: STABLE (function type)
     - fixture: RUNTIME (requires runtime check)
-    - onAssistant: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.music.PlaylistDetailEditor(store: com.emmah.inshape.feature.music.MusicStore, catalog: com.emmah.inshape.feature.music.MusicCatalog, playlist: com.emmah.inshape.feature.music.SavedPlaylist, action: kotlin.String?, onClose: kotlin.Function0<kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>): kotlin.Unit
@@ -846,11 +745,10 @@ private fun com.emmah.inshape.feature.music.PlaylistHeader(playlist: com.emmah.i
     - playlist: RUNTIME (requires runtime check)
 
 @Composable
-private fun com.emmah.inshape.feature.music.PlaylistMenu(onAssistant: kotlin.Function0<kotlin.Unit>?, onAction: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.music.PlaylistMenu(onAction: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
-    - onAssistant: STABLE (function type)
     - onAction: STABLE (function type)
 
 @Composable
@@ -901,14 +799,13 @@ private fun com.emmah.inshape.feature.music.SongCount(count: kotlin.Int, color: 
     - color: STABLE (marked @Stable or @Immutable)
 
 @Composable
-private fun com.emmah.inshape.feature.music.SongMenu(song: com.emmah.inshape.feature.music.MusicTrack, next: kotlin.Function0<kotlin.Unit>, add: kotlin.Function0<kotlin.Unit>, onEnergy: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
+private fun com.emmah.inshape.feature.music.SongMenu(song: com.emmah.inshape.feature.music.MusicTrack, next: kotlin.Function0<kotlin.Unit>, add: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - song: STABLE (class with no mutable properties)
     - next: STABLE (function type)
     - add: STABLE (function type)
-    - onEnergy: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.music.SongRow(track: com.emmah.inshape.feature.music.MusicTrack, play: kotlin.Function0<kotlin.Unit>, actions: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?): kotlin.Unit
@@ -928,15 +825,6 @@ private fun com.emmah.inshape.feature.music.TrackCheckbox(track: com.emmah.insha
     - checked: STABLE (primitive type)
     - enabled: STABLE (primitive type)
     - onToggle: STABLE (function type)
-
-@Composable
-internal fun com.emmah.inshape.feature.music.TrackEnergyScreen(store: com.emmah.inshape.feature.music.MusicStore, id: kotlin.String, onSave: kotlin.Function0<kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - store: UNSTABLE (has mutable properties or unstable members)
-    - id: STABLE (String is immutable)
-    - onSave: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.music.TrackLabels(track: com.emmah.inshape.feature.music.MusicTrack, modifier: androidx.compose.ui.Modifier, arrangement: androidx.compose.foundation.layout.Arrangement.Vertical): kotlin.Unit
@@ -972,6 +860,14 @@ internal fun com.emmah.inshape.feature.music.resolvedCover(uris: kotlin.collecti
     - ioDispatcher: UNSTABLE (cross-module type without @Stable/@Immutable)
 
 @Composable
+private fun com.emmah.inshape.feature.program.DiscardProgramChanges(onDiscard: kotlin.Function0<kotlin.Unit>, onContinue: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - onDiscard: STABLE (function type)
+    - onContinue: STABLE (function type)
+
+@Composable
 internal fun com.emmah.inshape.feature.program.EditorChoice(label: kotlin.String, selected: kotlin.String, options: kotlin.collections.List<kotlin.Pair<kotlin.String, kotlin.String>>, onSelect: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
@@ -1004,6 +900,26 @@ private fun com.emmah.inshape.feature.program.PickerResult(name: kotlin.String, 
     - onClick: STABLE (function type)
 
 @Composable
+private fun com.emmah.inshape.feature.program.PreparationMovement(name: kotlin.String, slot: com.emmah.inshape.feature.program.ProgramSlot, equipment: kotlin.String, basis: com.emmah.inshape.data.MeasurementBasis, load: kotlin.String, reps: kotlin.String, expanded: kotlin.Boolean, error: kotlin.Int?, errorField: androidx.compose.foundation.relocation.BringIntoViewRequester, onExpand: kotlin.Function0<kotlin.Unit>, onLoad: kotlin.Function1<kotlin.String, kotlin.Unit>, onReps: kotlin.Function1<kotlin.String, kotlin.Unit>, onGuide: kotlin.Function0<kotlin.Unit>, onEquipment: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - name: STABLE (String is immutable)
+    - slot: RUNTIME (requires runtime check)
+    - equipment: STABLE (String is immutable)
+    - basis: STABLE (class with no mutable properties)
+    - load: STABLE (String is immutable)
+    - reps: STABLE (String is immutable)
+    - expanded: STABLE (primitive type)
+    - error: STABLE (class with no mutable properties)
+    - errorField: UNSTABLE (cross-module type without @Stable/@Immutable)
+    - onExpand: STABLE (function type)
+    - onLoad: STABLE (function type)
+    - onReps: STABLE (function type)
+    - onGuide: STABLE (function type)
+    - onEquipment: STABLE (function type)
+
+@Composable
 internal fun com.emmah.inshape.feature.program.ProgramDayEditor(catalog: com.emmah.inshape.feature.program.ProgramCatalog, programId: kotlin.String, initialDayId: kotlin.String, state: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onBack: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
@@ -1016,18 +932,28 @@ internal fun com.emmah.inshape.feature.program.ProgramDayEditor(catalog: com.emm
     - onBack: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.program.ProgramEquipmentChoice(slot: com.emmah.inshape.feature.program.ProgramSlot, eligible: kotlin.collections.List<com.emmah.inshape.data.Exercise>, selected: kotlin.String?, expanded: kotlin.Boolean, onOpen: kotlin.Function0<kotlin.Unit>, onClose: kotlin.Function0<kotlin.Unit>, onChoose: kotlin.Function1<kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+private fun com.emmah.inshape.feature.program.ProgramDayMovements(day: com.emmah.inshape.feature.program.ProgramDay, context: android.content.Context, draft: com.emmah.inshape.feature.program.DayEditorDraft, editingId: kotlin.String?, enabled: kotlin.Boolean, onEdit: kotlin.Function1<com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>, onTarget: kotlin.Function2<com.emmah.inshape.feature.program.ProgramSlot, com.emmah.inshape.feature.program.TargetInput, kotlin.Unit>, onRemove: kotlin.Function2<kotlin.Int, com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - day: RUNTIME (requires runtime check)
+    - context: UNSTABLE (Java class; stability cannot be inferred)
+    - draft: RUNTIME (requires runtime check)
+    - editingId: STABLE (class with no mutable properties)
+    - enabled: STABLE (primitive type)
+    - onEdit: STABLE (function type)
+    - onTarget: STABLE (function type)
+    - onRemove: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.program.ProgramEquipmentPicker(slot: com.emmah.inshape.feature.program.ProgramSlot, eligible: kotlin.collections.List<com.emmah.inshape.data.Exercise>, onClose: kotlin.Function0<kotlin.Unit>, onChoose: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - slot: RUNTIME (requires runtime check)
     - eligible: RUNTIME (requires runtime check)
-    - selected: STABLE (class with no mutable properties)
-    - expanded: STABLE (primitive type)
-    - onOpen: STABLE (function type)
     - onClose: STABLE (function type)
     - onChoose: STABLE (function type)
-    - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
 private fun com.emmah.inshape.feature.program.ProgramGuidance(catalog: com.emmah.inshape.feature.program.ProgramCatalog, program: com.emmah.inshape.feature.program.TrainingProgram): kotlin.Unit
@@ -1048,12 +974,31 @@ internal fun com.emmah.inshape.feature.program.ProgramGuideScreen(catalog: com.e
     - onAlternative: STABLE (function type)
 
 @Composable
-internal fun com.emmah.inshape.feature.program.ProgramList(catalog: com.emmah.inshape.feature.program.ProgramCatalog, onProgram: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.program.ProgramList(catalog: com.emmah.inshape.feature.program.ProgramCatalog, enrolledId: kotlin.String?, onProgram: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - catalog: RUNTIME (requires runtime check)
+    - enrolledId: STABLE (class with no mutable properties)
     - onProgram: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.program.ProgramListRow(program: com.emmah.inshape.feature.program.TrainingProgram, onProgram: kotlin.Function1<kotlin.String, kotlin.Unit>, featured: kotlin.Boolean): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - program: RUNTIME (requires runtime check)
+    - onProgram: STABLE (function type)
+    - featured: STABLE (primitive type)
+
+@Composable
+private fun com.emmah.inshape.feature.program.ProgramMode(mode: com.emmah.inshape.feature.program.ProgramVisitMode, shortSets: kotlin.Int, onSelect: kotlin.Function2<com.emmah.inshape.feature.program.ProgramVisitMode, kotlin.Int, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - mode: STABLE (class with no mutable properties)
+    - shortSets: STABLE (primitive type)
+    - onSelect: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.program.ProgramMovementPicker(catalog: com.emmah.inshape.feature.program.ProgramCatalog, links: kotlin.collections.List<com.emmah.inshape.data.ProgramExerciseLink>, library: kotlin.collections.List<com.emmah.inshape.data.Exercise>, day: com.emmah.inshape.feature.program.ProgramDay, onBack: kotlin.Function0<kotlin.Unit>, onAdd: kotlin.Function2<com.emmah.inshape.feature.program.ProgramSlot, com.emmah.inshape.data.Exercise?, kotlin.Unit>): kotlin.Unit
@@ -1091,7 +1036,7 @@ internal fun com.emmah.inshape.feature.program.ProgramScreen(catalog: com.emmah.
     - onGuide: STABLE (function type)
 
 @Composable
-internal fun com.emmah.inshape.feature.program.ProgramSetupScreen(program: com.emmah.inshape.feature.program.TrainingProgram, state: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, enrolling: kotlin.Boolean, onBack: kotlin.Function0<kotlin.Unit>, onDone: kotlin.Function0<kotlin.Unit>, onEdit: kotlin.Function1<kotlin.String, kotlin.Unit>, onStart: kotlin.Function1<com.emmah.inshape.feature.program.ProgramVisit, kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.program.ProgramSetupScreen(program: com.emmah.inshape.feature.program.TrainingProgram, state: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, enrolling: kotlin.Boolean, onBack: kotlin.Function0<kotlin.Unit>, onDone: kotlin.Function0<kotlin.Unit>, onEdit: kotlin.Function1<kotlin.String, kotlin.Unit>, onGuide: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1102,15 +1047,16 @@ internal fun com.emmah.inshape.feature.program.ProgramSetupScreen(program: com.e
     - onBack: STABLE (function type)
     - onDone: STABLE (function type)
     - onEdit: STABLE (function type)
-    - onStart: STABLE (function type)
+    - onGuide: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.program.ProgramWeek(enrollment: com.emmah.inshape.data.ProgramEnrollment, program: com.emmah.inshape.feature.program.TrainingProgram): kotlin.Unit
+private fun com.emmah.inshape.feature.program.ProgramWeek(enrollment: com.emmah.inshape.data.ProgramEnrollment, program: com.emmah.inshape.feature.program.TrainingProgram, onSelect: kotlin.Function1<kotlin.Int, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - enrollment: STABLE (class with no mutable properties)
     - program: RUNTIME (requires runtime check)
+    - onSelect: STABLE (function type)
 
 @Composable
 internal fun com.emmah.inshape.feature.program.slotPrescription(slot: com.emmah.inshape.feature.program.ProgramSlot): kotlin.String
@@ -1120,13 +1066,22 @@ internal fun com.emmah.inshape.feature.program.slotPrescription(slot: com.emmah.
     - slot: RUNTIME (requires runtime check)
 
 @Composable
-public fun com.emmah.inshape.feature.progress.AttendanceChart(weeks: kotlin.collections.List<com.emmah.inshape.feature.progress.WeekCount>, goal: kotlin.Int?, today: java.time.LocalDate, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+private fun com.emmah.inshape.feature.progress.AttendanceBars(counts: kotlin.collections.List<kotlin.Int>, goal: kotlin.Int?, description: kotlin.String): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - counts: RUNTIME (requires runtime check)
+    - goal: STABLE (class with no mutable properties)
+    - description: STABLE (String is immutable)
+
+@Composable
+internal fun com.emmah.inshape.feature.progress.AttendanceChart(weeks: kotlin.collections.List<com.emmah.inshape.feature.progress.WeekCount>, dates: kotlin.collections.List<java.time.LocalDate>, goal: kotlin.Int?, modifier: androidx.compose.ui.Modifier): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - weeks: RUNTIME (requires runtime check)
+    - dates: RUNTIME (requires runtime check)
     - goal: STABLE (class with no mutable properties)
-    - today: UNSTABLE (Java class; stability cannot be inferred)
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
@@ -1138,15 +1093,23 @@ public fun com.emmah.inshape.feature.progress.ExerciseChart(points: kotlin.colle
     - basis: STABLE (class with no mutable properties)
 
 @Composable
-public fun com.emmah.inshape.feature.progress.ExerciseSparkline(points: kotlin.collections.List<com.emmah.inshape.feature.progress.MetricPoint>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+private fun com.emmah.inshape.feature.progress.ExerciseChartDates(points: kotlin.collections.List<com.emmah.inshape.feature.progress.MetricPoint>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - points: RUNTIME (requires runtime check)
+
+@Composable
+public fun com.emmah.inshape.feature.progress.ExerciseSparkline(points: kotlin.collections.List<com.emmah.inshape.feature.progress.MetricPoint>, modifier: androidx.compose.ui.Modifier, latestCenter: androidx.compose.ui.graphics.Color?): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - points: RUNTIME (requires runtime check)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - latestCenter: STABLE (marked @Stable or @Immutable)
 
 @Composable
-private fun com.emmah.inshape.feature.progress.ProgressAttendance(history: kotlin.collections.List<com.emmah.inshape.data.Workout>, range: com.emmah.inshape.data.DateRange, today: java.time.LocalDate, weeklyGoal: kotlin.Int?): kotlin.Unit
+private fun com.emmah.inshape.feature.progress.ProgressAttendance(history: kotlin.collections.List<com.emmah.inshape.data.Workout>, range: com.emmah.inshape.data.DateRange, today: java.time.LocalDate, weeklyGoal: kotlin.Int?, period: kotlin.Int): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1154,6 +1117,7 @@ private fun com.emmah.inshape.feature.progress.ProgressAttendance(history: kotli
     - range: UNSTABLE (has mutable properties or unstable members)
     - today: UNSTABLE (Java class; stability cannot be inferred)
     - weeklyGoal: STABLE (class with no mutable properties)
+    - period: STABLE (primitive type)
 
 @Composable
 private fun com.emmah.inshape.feature.progress.ProgressBodyObservations(observations: kotlin.collections.List<com.emmah.inshape.data.BodyObservation>, history: kotlin.collections.List<com.emmah.inshape.data.Workout>, range: com.emmah.inshape.data.DateRange): kotlin.Unit
@@ -1174,7 +1138,7 @@ private fun com.emmah.inshape.feature.progress.ProgressComparisonSelector(item: 
     - onSelect: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.progress.ProgressExerciseDetail(history: kotlin.collections.List<com.emmah.inshape.data.Workout>, query: com.emmah.inshape.feature.progress.ExerciseMetricQuery, exerciseSelector: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.FlowRowScope, kotlin.Unit>, comparisonSelector: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.progress.ProgressExerciseDetail(history: kotlin.collections.List<com.emmah.inshape.data.Workout>, query: com.emmah.inshape.feature.progress.ExerciseMetricQuery, exerciseSelector: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>, comparisonSelector: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1247,14 +1211,13 @@ private fun com.emmah.inshape.feature.settings.SettingsReminderCard(preferences:
     - onEditTime: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.feature.settings.SettingsScreen(data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, onAssistant: kotlin.Function0<kotlin.Unit>?, onExport: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+public fun com.emmah.inshape.feature.settings.SettingsScreen(data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, onExport: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - data: RUNTIME (requires runtime check)
     - vm: UNSTABLE (has mutable properties or unstable members)
     - modifier: STABLE (marked @Stable or @Immutable)
-    - onAssistant: STABLE (function type)
     - onExport: STABLE (function type)
 
 @Composable
@@ -1278,7 +1241,7 @@ private fun com.emmah.inshape.feature.today.ActiveWorkoutContent(active: com.emm
     - secondary: STABLE (marked @Stable or @Immutable)
 
 @Composable
-internal fun com.emmah.inshape.feature.today.TodayScreen(data: com.emmah.inshape.data.JournalSnapshot, today: java.time.LocalDate, navigation: com.emmah.inshape.feature.today.TodayNavigation, onStart: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, clock: java.time.Clock, modifier: androidx.compose.ui.Modifier, nextProgramLabel: kotlin.String?, onProgram: kotlin.Function0<kotlin.Unit>, healthContext: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.today.TodayScreen(data: com.emmah.inshape.data.JournalSnapshot, today: java.time.LocalDate, navigation: com.emmah.inshape.feature.today.TodayNavigation, onStart: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, clock: java.time.Clock, modifier: androidx.compose.ui.Modifier, nextWorkoutTitle: kotlin.String?, healthContext: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1288,12 +1251,11 @@ internal fun com.emmah.inshape.feature.today.TodayScreen(data: com.emmah.inshape
     - onStart: STABLE (function type)
     - clock: UNSTABLE (Java class; stability cannot be inferred)
     - modifier: STABLE (marked @Stable or @Immutable)
-    - nextProgramLabel: STABLE (class with no mutable properties)
-    - onProgram: STABLE (function type)
+    - nextWorkoutTitle: STABLE (class with no mutable properties)
     - healthContext: STABLE (composable function type)
 
 @Composable
-private fun com.emmah.inshape.feature.today.TodayWeek(week: java.time.LocalDate, today: java.time.LocalDate, thisWeek: kotlin.collections.List<com.emmah.inshape.data.Workout>, weeklyGoal: kotlin.Int?): kotlin.Unit
+private fun com.emmah.inshape.feature.today.TodayWeek(week: java.time.LocalDate, today: java.time.LocalDate, thisWeek: kotlin.collections.List<com.emmah.inshape.data.Workout>, weeklyGoal: kotlin.Int?, onDay: kotlin.Function1<java.time.LocalDate, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1301,18 +1263,20 @@ private fun com.emmah.inshape.feature.today.TodayWeek(week: java.time.LocalDate,
     - today: UNSTABLE (Java class; stability cannot be inferred)
     - thisWeek: RUNTIME (requires runtime check)
     - weeklyGoal: STABLE (class with no mutable properties)
+    - onDay: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.today.TodayWeekDay(date: java.time.LocalDate, done: kotlin.Boolean, isToday: kotlin.Boolean): kotlin.Unit
+private fun com.emmah.inshape.feature.today.TodayWeekDay(date: java.time.LocalDate, done: kotlin.Boolean, isToday: kotlin.Boolean, onClick: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - date: UNSTABLE (Java class; stability cannot be inferred)
     - done: STABLE (primitive type)
     - isToday: STABLE (primitive type)
+    - onClick: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.today.TodayWorkoutCard(data: com.emmah.inshape.data.JournalSnapshot, routine: com.emmah.inshape.data.Routine?, active: com.emmah.inshape.data.Workout?, uses24Hours: kotlin.Boolean, clock: java.time.Clock, onStart: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, onWorkout: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.today.TodayWorkoutCard(data: com.emmah.inshape.data.JournalSnapshot, routine: com.emmah.inshape.data.Routine?, active: com.emmah.inshape.data.Workout?, uses24Hours: kotlin.Boolean, clock: java.time.Clock, onStart: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1322,21 +1286,32 @@ private fun com.emmah.inshape.feature.today.TodayWorkoutCard(data: com.emmah.ins
     - uses24Hours: STABLE (primitive type)
     - clock: UNSTABLE (Java class; stability cannot be inferred)
     - onStart: STABLE (function type)
-    - onWorkout: STABLE (function type)
+    - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
-private fun com.emmah.inshape.feature.workout.CurrentWorkoutExercise(item: com.emmah.inshape.data.WorkoutItem, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, onTitlePositionChange: kotlin.Function1<kotlin.Float, kotlin.Unit>, onSwap: kotlin.Function0<kotlin.Unit>, onRemoveWithResults: kotlin.Function0<kotlin.Unit>, onAssistant: kotlin.Function0<kotlin.Unit>?, setEditor: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.AfterWorkoutCheckIn(after: com.emmah.inshape.feature.checkin.CheckInDraft, submitting: kotlin.Boolean, sharingEnabled: kotlin.Boolean, vm: com.emmah.inshape.JournalViewModel, onEdit: kotlin.Function1<com.emmah.inshape.feature.checkin.CheckInDraft, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - after: RUNTIME (requires runtime check)
+    - submitting: STABLE (primitive type)
+    - sharingEnabled: STABLE (primitive type)
+    - vm: UNSTABLE (has mutable properties or unstable members)
+    - onEdit: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.workout.CurrentWorkoutExercise(item: com.emmah.inshape.data.WorkoutItem, workout: com.emmah.inshape.data.Workout, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, onTitlePositionChange: kotlin.Function1<kotlin.Float, kotlin.Unit>, onSwap: kotlin.Function0<kotlin.Unit>, onRemoveWithResults: kotlin.Function0<kotlin.Unit>, setEditor: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - item: RUNTIME (requires runtime check)
+    - workout: RUNTIME (requires runtime check)
     - data: RUNTIME (requires runtime check)
     - vm: UNSTABLE (has mutable properties or unstable members)
     - onExercise: STABLE (function type)
     - onTitlePositionChange: STABLE (function type)
     - onSwap: STABLE (function type)
     - onRemoveWithResults: STABLE (function type)
-    - onAssistant: STABLE (function type)
     - setEditor: STABLE (composable function type)
 
 @Composable
@@ -1370,7 +1345,7 @@ private fun com.emmah.inshape.feature.workout.FinishHeader(workout: com.emmah.in
     - uses24Hours: STABLE (primitive type)
 
 @Composable
-public fun com.emmah.inshape.feature.workout.FinishScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onBack: kotlin.Function0<kotlin.Unit>, onSaveComplete: kotlin.Function0<kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+public fun com.emmah.inshape.feature.workout.FinishScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onBack: kotlin.Function0<kotlin.Unit>, onSaveComplete: kotlin.Function0<kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>, onInvalidSet: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1380,6 +1355,7 @@ public fun com.emmah.inshape.feature.workout.FinishScreen(id: kotlin.String, dat
     - onBack: STABLE (function type)
     - onSaveComplete: STABLE (function type)
     - onDelete: STABLE (function type)
+    - onInvalidSet: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
@@ -1405,6 +1381,24 @@ private fun com.emmah.inshape.feature.workout.FixTimeSheet(initial: com.emmah.in
     - zone: UNSTABLE (Java class; stability cannot be inferred)
     - onDone: STABLE (function type)
     - onDismiss: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.workout.PastWorkoutDurationEditor(initial: kotlin.String, onDismiss: kotlin.Function0<kotlin.Unit>, onDone: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - initial: STABLE (String is immutable)
+    - onDismiss: STABLE (function type)
+    - onDone: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.workout.PastWorkoutExerciseAction(isPastEntry: kotlin.Boolean, enabled: kotlin.Boolean, onDone: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - isPastEntry: STABLE (primitive type)
+    - enabled: STABLE (primitive type)
+    - onDone: STABLE (function type)
 
 @Composable
 private fun com.emmah.inshape.feature.workout.PreviousWorkoutResult(data: com.emmah.inshape.data.JournalSnapshot, id: kotlin.String, item: com.emmah.inshape.data.WorkoutItem): kotlin.Unit
@@ -1452,7 +1446,17 @@ private fun com.emmah.inshape.feature.workout.ScrollToWorkoutProgress(id: kotlin
     - scrollTarget: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.feature.workout.SetRow(set: com.emmah.inshape.data.SessionSet, number: kotlin.Int, basis: kotlin.String, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, highlighted: kotlin.Boolean): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.SetCompletionControl(complete: kotlin.Boolean, current: kotlin.Boolean, number: kotlin.Int, onChange: kotlin.Function1<kotlin.Boolean, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - complete: STABLE (primitive type)
+    - current: STABLE (primitive type)
+    - number: STABLE (primitive type)
+    - onChange: STABLE (function type)
+
+@Composable
+public fun com.emmah.inshape.feature.workout.SetRow(set: com.emmah.inshape.data.SessionSet, number: kotlin.Int, basis: kotlin.String, vm: com.emmah.inshape.JournalViewModel, modifier: androidx.compose.ui.Modifier, highlighted: kotlin.Boolean, inputError: kotlin.Int?): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1462,19 +1466,13 @@ public fun com.emmah.inshape.feature.workout.SetRow(set: com.emmah.inshape.data.
     - vm: UNSTABLE (has mutable properties or unstable members)
     - modifier: STABLE (marked @Stable or @Immutable)
     - highlighted: STABLE (primitive type)
+    - inputError: STABLE (class with no mutable properties)
 
 @Composable
-public fun com.emmah.inshape.feature.workout.SetRow.Done(): kotlin.Unit
+public fun com.emmah.inshape.feature.workout.SetRow.Options(): kotlin.Unit
   skippable: false
   restartable: false
   params:
-
-@Composable
-public fun com.emmah.inshape.feature.workout.SetRow.Options(compact: kotlin.Boolean): kotlin.Unit
-  skippable: false
-  restartable: false
-  params:
-    - compact: STABLE (primitive type)
 
 @Composable
 public fun com.emmah.inshape.feature.workout.SetRow.SetValue(label: kotlin.String, completedValue: kotlin.String, draftValue: kotlin.String, onChange: kotlin.Function1<kotlin.String, kotlin.Unit>, modifier: androidx.compose.ui.Modifier, decimal: kotlin.Boolean, compact: kotlin.Boolean): kotlin.Unit
@@ -1522,6 +1520,15 @@ private fun com.emmah.inshape.feature.workout.TimingPicker(form: com.emmah.insha
     - onCloseEndpoint: STABLE (function type)
 
 @Composable
+private fun com.emmah.inshape.feature.workout.UpcomingWorkoutItem(name: kotlin.String, summary: kotlin.String, onSelect: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - name: STABLE (String is immutable)
+    - summary: STABLE (String is immutable)
+    - onSelect: STABLE (function type)
+
+@Composable
 private fun com.emmah.inshape.feature.workout.WorkoutAlternativeSheet(data: com.emmah.inshape.data.JournalSnapshot, current: com.emmah.inshape.data.WorkoutItem, vm: com.emmah.inshape.JournalViewModel, onDismiss: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
@@ -1532,26 +1539,35 @@ private fun com.emmah.inshape.feature.workout.WorkoutAlternativeSheet(data: com.
     - onDismiss: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.workout.WorkoutBanner(workout: com.emmah.inshape.data.Workout, elapsed: kotlin.Long?): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.WorkoutBottomBar(workout: com.emmah.inshape.data.Workout, addFirstExercise: kotlin.Boolean, completingItem: kotlin.Boolean, onPrimary: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - workout: RUNTIME (requires runtime check)
-    - elapsed: STABLE (class with no mutable properties)
-
-@Composable
-private fun com.emmah.inshape.feature.workout.WorkoutBottomBar(workout: com.emmah.inshape.data.Workout, hasMoreExercises: kotlin.Boolean, addFirstExercise: kotlin.Boolean, completingItem: kotlin.Boolean, onPrimary: kotlin.Function0<kotlin.Unit>): kotlin.Unit
-  skippable: true
-  restartable: true
-  params:
-    - workout: RUNTIME (requires runtime check)
-    - hasMoreExercises: STABLE (primitive type)
     - addFirstExercise: STABLE (primitive type)
     - completingItem: STABLE (primitive type)
     - onPrimary: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.workout.WorkoutHeader(workout: com.emmah.inshape.data.Workout, elapsed: kotlin.Long?, musicPlayback: com.emmah.inshape.feature.music.MusicPlayback?, onBack: kotlin.Function0<kotlin.Unit>, onFinish: kotlin.Function0<kotlin.Unit>, onMusic: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.WorkoutContentHeader(form: com.emmah.inshape.feature.workout.TimingDraft?, workout: com.emmah.inshape.data.Workout): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - form: STABLE (class with no mutable properties)
+    - workout: RUNTIME (requires runtime check)
+
+@Composable
+private fun com.emmah.inshape.feature.workout.WorkoutEntryActions(isPastEntry: kotlin.Boolean, onCheckIn: kotlin.Function0<kotlin.Unit>, onUpdateRoutine: kotlin.Function0<kotlin.Unit>?, onDiscard: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - isPastEntry: STABLE (primitive type)
+    - onCheckIn: STABLE (function type)
+    - onUpdateRoutine: STABLE (function type)
+    - onDiscard: STABLE (function type)
+
+@Composable
+private fun com.emmah.inshape.feature.workout.WorkoutHeader(workout: com.emmah.inshape.data.Workout, elapsed: kotlin.Long?, musicPlayback: com.emmah.inshape.feature.music.MusicPlayback?, onBack: kotlin.Function0<kotlin.Unit>, onMusic: kotlin.Function0<kotlin.Unit>, finishEnabled: kotlin.Boolean, onFinish: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1559,8 +1575,22 @@ private fun com.emmah.inshape.feature.workout.WorkoutHeader(workout: com.emmah.i
     - elapsed: STABLE (class with no mutable properties)
     - musicPlayback: UNKNOWN (interface or non-final class; concrete implementation unknown)
     - onBack: STABLE (function type)
-    - onFinish: STABLE (function type)
     - onMusic: STABLE (function type)
+    - finishEnabled: STABLE (primitive type)
+    - onFinish: STABLE (function type)
+
+@Composable
+internal fun com.emmah.inshape.feature.workout.WorkoutMetadataFields(form: com.emmah.inshape.feature.workout.TimingDraft, row: com.emmah.inshape.data.WorkoutEntity, zone: java.time.ZoneId, currentZone: java.time.ZoneId, submitting: kotlin.Boolean, edit: kotlin.Function1<com.emmah.inshape.feature.workout.TimingDraft, kotlin.Unit>, compactTiming: kotlin.Boolean): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - form: STABLE (class with no mutable properties)
+    - row: STABLE (class with no mutable properties)
+    - zone: UNSTABLE (Java class; stability cannot be inferred)
+    - currentZone: UNSTABLE (Java class; stability cannot be inferred)
+    - submitting: STABLE (primitive type)
+    - edit: STABLE (function type)
+    - compactTiming: STABLE (primitive type)
 
 @Composable
 public fun com.emmah.inshape.feature.workout.WorkoutMetrics(workout: com.emmah.inshape.data.Workout, modifier: androidx.compose.ui.Modifier): kotlin.Unit
@@ -1571,7 +1601,15 @@ public fun com.emmah.inshape.feature.workout.WorkoutMetrics(workout: com.emmah.i
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
-public fun com.emmah.inshape.feature.workout.WorkoutScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, onCheckIn: kotlin.Function0<kotlin.Unit>, onFinish: kotlin.Function0<kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, musicPlayback: com.emmah.inshape.feature.music.MusicPlayback?, onMusic: kotlin.Function0<kotlin.Unit>, onAssistantSettings: kotlin.Function0<kotlin.Unit>?, onAdaptWorkout: kotlin.Function0<kotlin.Unit>?): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.WorkoutMusicAction(musicPlayback: com.emmah.inshape.feature.music.MusicPlayback?, onMusic: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - musicPlayback: UNKNOWN (interface or non-final class; concrete implementation unknown)
+    - onMusic: STABLE (function type)
+
+@Composable
+public fun com.emmah.inshape.feature.workout.WorkoutScreen(id: kotlin.String, data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, onExercise: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>, onCheckIn: kotlin.Function0<kotlin.Unit>, onFinish: kotlin.Function0<kotlin.Unit>, onReviewFinish: kotlin.Function0<kotlin.Unit>, onDelete: kotlin.Function0<kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, musicPlayback: com.emmah.inshape.feature.music.MusicPlayback?, onMusic: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1581,16 +1619,15 @@ public fun com.emmah.inshape.feature.workout.WorkoutScreen(id: kotlin.String, da
     - onExercise: STABLE (function type)
     - onCheckIn: STABLE (function type)
     - onFinish: STABLE (function type)
+    - onReviewFinish: STABLE (function type)
     - onDelete: STABLE (function type)
     - onBack: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
     - musicPlayback: UNKNOWN (interface or non-final class; concrete implementation unknown)
     - onMusic: STABLE (function type)
-    - onAssistantSettings: STABLE (function type)
-    - onAdaptWorkout: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.workout.WorkoutSetEditor(item: com.emmah.inshape.data.WorkoutItem, vm: com.emmah.inshape.JournalViewModel, firstIncomplete: kotlin.String?, setRequester: androidx.compose.foundation.relocation.BringIntoViewRequester, duration: kotlin.String, completingItem: kotlin.Boolean, onDurationChange: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.workout.WorkoutSetEditor(item: com.emmah.inshape.data.WorkoutItem, vm: com.emmah.inshape.JournalViewModel, firstIncomplete: kotlin.String?, setRequester: androidx.compose.foundation.relocation.BringIntoViewRequester, duration: kotlin.String, completingItem: kotlin.Boolean, inputError: com.emmah.inshape.data.InvalidWorkoutInput?, onDurationChange: kotlin.Function1<kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1600,6 +1637,7 @@ private fun com.emmah.inshape.feature.workout.WorkoutSetEditor(item: com.emmah.i
     - setRequester: UNSTABLE (cross-module type without @Stable/@Immutable)
     - duration: STABLE (String is immutable)
     - completingItem: STABLE (primitive type)
+    - inputError: UNSTABLE (has mutable properties or unstable members)
     - onDurationChange: STABLE (function type)
 
 @Composable
@@ -1637,7 +1675,7 @@ private fun com.emmah.inshape.feature.workout.timeLabel(time: kotlin.String, use
     - uses24Hours: STABLE (primitive type)
 
 @Composable
-private fun com.emmah.inshape.health.HealthCapabilitiesCard(preferences: com.emmah.inshape.data.Preferences, vm: com.emmah.inshape.JournalViewModel, available: kotlin.Boolean, grants: kotlin.collections.Set<kotlin.String>, requestPermission: kotlin.Function1<kotlin.collections.Set<kotlin.String>, kotlin.Unit>, openSettings: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.health.HealthCapabilitiesCard(preferences: com.emmah.inshape.data.Preferences, vm: com.emmah.inshape.JournalViewModel, available: kotlin.Boolean, grants: kotlin.collections.Set<kotlin.String>?, refreshFailed: kotlin.Boolean, requestPermission: kotlin.Function1<kotlin.collections.Set<kotlin.String>, kotlin.Unit>, openSettings: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1645,16 +1683,19 @@ private fun com.emmah.inshape.health.HealthCapabilitiesCard(preferences: com.emm
     - vm: UNSTABLE (has mutable properties or unstable members)
     - available: STABLE (primitive type)
     - grants: RUNTIME (requires runtime check)
+    - refreshFailed: STABLE (primitive type)
     - requestPermission: STABLE (function type)
     - openSettings: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.health.HealthSettings(data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel): kotlin.Unit
+internal fun com.emmah.inshape.health.HealthSettings(data: com.emmah.inshape.data.JournalSnapshot, vm: com.emmah.inshape.JournalViewModel, isAvailable: kotlin.Function0<kotlin.Boolean>, readGrants: kotlin.coroutines.SuspendFunction0<kotlin.collections.Set<kotlin.String>>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - data: RUNTIME (requires runtime check)
     - vm: UNSTABLE (has mutable properties or unstable members)
+    - isAvailable: STABLE (function type)
+    - readGrants: UNKNOWN (interface or non-final class; concrete implementation unknown)
 
 @Composable
 public fun com.emmah.inshape.health.HealthToday(preferences: com.emmah.inshape.data.Preferences, container: com.emmah.inshape.AppContainer): kotlin.Unit
@@ -1675,7 +1716,7 @@ public fun com.emmah.inshape.health.WorkoutHealthControls(workout: com.emmah.ins
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
-public fun com.emmah.inshape.navigation.AppNavigation(container: com.emmah.inshape.AppContainer, modifier: androidx.compose.ui.Modifier, entryAction: kotlin.Pair<kotlin.String, kotlin.Long>?, consumeEntry: kotlin.Function0<kotlin.Unit>, initialRoute: kotlin.String, musicFixture: com.emmah.inshape.feature.music.MusicCatalog?, initialMusic: kotlin.collections.List<com.emmah.inshape.feature.music.MusicTrack>, vm: com.emmah.inshape.JournalViewModel): kotlin.Unit
+public fun com.emmah.inshape.navigation.AppNavigation(container: com.emmah.inshape.AppContainer, modifier: androidx.compose.ui.Modifier, entryAction: kotlin.Pair<kotlin.String, kotlin.Long>?, consumeEntry: kotlin.Function0<kotlin.Unit>, initialRoute: kotlin.String, musicFixture: com.emmah.inshape.feature.music.MusicCatalog?, initialMusic: kotlin.collections.List<com.emmah.inshape.feature.music.MusicTrack>, entryWorkoutId: kotlin.String?, vm: com.emmah.inshape.JournalViewModel): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1686,14 +1727,16 @@ public fun com.emmah.inshape.navigation.AppNavigation(container: com.emmah.insha
     - initialRoute: STABLE (String is immutable)
     - musicFixture: RUNTIME (requires runtime check)
     - initialMusic: RUNTIME (requires runtime check)
+    - entryWorkoutId: STABLE (class with no mutable properties)
     - vm: UNSTABLE (has mutable properties or unstable members)
 
 @Composable
-private fun com.emmah.inshape.navigation.HandleEntryAction(entryAction: kotlin.Pair<kotlin.String, kotlin.Long>?, data: com.emmah.inshape.data.JournalSnapshot?, nav: androidx.navigation.NavHostController, start: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, consumeEntry: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.navigation.HandleEntryAction(entryAction: kotlin.Pair<kotlin.String, kotlin.Long>?, workoutId: kotlin.String?, data: com.emmah.inshape.data.JournalSnapshot?, nav: androidx.navigation.NavHostController, start: kotlin.Function1<com.emmah.inshape.data.StartSource, kotlin.Unit>, consumeEntry: kotlin.Function0<kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - entryAction: STABLE (known stable type)
+    - workoutId: STABLE (class with no mutable properties)
     - data: RUNTIME (requires runtime check)
     - nav: UNSTABLE (cross-module type without @Stable/@Immutable)
     - start: STABLE (function type)
@@ -1821,7 +1864,7 @@ private fun com.emmah.inshape.ui.components.ButtonLabel(text: kotlin.String, ico
     - textAlign: STABLE (known stable type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.ConfirmDialog(title: kotlin.String, message: kotlin.String?, confirm: kotlin.String, destructive: kotlin.Boolean, onConfirm: kotlin.Function0<kotlin.Unit>, onDismiss: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+public fun com.emmah.inshape.ui.components.ConfirmDialog(title: kotlin.String, message: kotlin.String?, confirm: kotlin.String, destructive: kotlin.Boolean, onConfirm: kotlin.Function0<kotlin.Unit>, onDismiss: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, dismissLabel: kotlin.String): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1832,6 +1875,7 @@ public fun com.emmah.inshape.ui.components.ConfirmDialog(title: kotlin.String, m
     - onConfirm: STABLE (function type)
     - onDismiss: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - dismissLabel: STABLE (String is immutable)
 
 @Composable
 private fun com.emmah.inshape.ui.components.DateHeading(title: kotlin.String, days: kotlin.collections.List<java.time.LocalDate>): kotlin.Unit
@@ -1861,6 +1905,26 @@ public fun com.emmah.inshape.ui.components.DisclosureRow(label: kotlin.String, e
     - expanded: STABLE (primitive type)
     - onToggle: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+
+@Composable
+public fun com.emmah.inshape.ui.components.DisplayHeading(title: kotlin.String, modifier: androidx.compose.ui.Modifier, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, mixedCase: kotlin.Boolean): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - title: STABLE (String is immutable)
+    - modifier: STABLE (marked @Stable or @Immutable)
+    - style: STABLE (marked @Stable or @Immutable)
+    - color: STABLE (marked @Stable or @Immutable)
+    - mixedCase: STABLE (primitive type)
+
+@Composable
+public fun com.emmah.inshape.ui.components.DisplayValue(value: kotlin.String, modifier: androidx.compose.ui.Modifier, style: androidx.compose.ui.text.TextStyle): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - value: STABLE (String is immutable)
+    - modifier: STABLE (marked @Stable or @Immutable)
+    - style: STABLE (marked @Stable or @Immutable)
 
 @Composable
 internal fun com.emmah.inshape.ui.components.EditorSheet(title: kotlin.String, onDismiss: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
@@ -1903,6 +1967,26 @@ public fun com.emmah.inshape.ui.components.GroupLabel(text: kotlin.String, modif
     - modifier: STABLE (marked @Stable or @Immutable)
 
 @Composable
+internal fun com.emmah.inshape.ui.components.GroupedPanel(modifier: androidx.compose.ui.Modifier, color: androidx.compose.ui.graphics.Color, contentPadding: androidx.compose.foundation.layout.PaddingValues, gap: androidx.compose.ui.unit.Dp, content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - modifier: STABLE (marked @Stable or @Immutable)
+    - color: STABLE (marked @Stable or @Immutable)
+    - contentPadding: STABLE (marked @Stable or @Immutable)
+    - gap: STABLE (marked @Stable or @Immutable)
+    - content: STABLE (composable function type)
+
+@Composable
+internal fun com.emmah.inshape.ui.components.HeaderAddButton(label: kotlin.String, onClick: kotlin.Function0<kotlin.Unit>, enabled: kotlin.Boolean): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - label: STABLE (String is immutable)
+    - onClick: STABLE (function type)
+    - enabled: STABLE (primitive type)
+
+@Composable
 public fun com.emmah.inshape.ui.components.HeaderIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: kotlin.String, onClick: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, primaryAdd: kotlin.Boolean, enabled: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
@@ -1927,7 +2011,7 @@ public fun com.emmah.inshape.ui.components.IconCircleButton(icon: androidx.compo
     - enabled: STABLE (primitive type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.InShapeCard(modifier: androidx.compose.ui.Modifier, color: androidx.compose.ui.graphics.Color, inset: kotlin.Boolean, borderColor: androidx.compose.ui.graphics.Color, contentPadding: androidx.compose.foundation.layout.PaddingValues, onClick: kotlin.Function0<kotlin.Unit>?, gap: androidx.compose.ui.unit.Dp, wash: androidx.compose.ui.graphics.Brush?, content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
+public fun com.emmah.inshape.ui.components.InShapeCard(modifier: androidx.compose.ui.Modifier, color: androidx.compose.ui.graphics.Color, inset: kotlin.Boolean, borderColor: androidx.compose.ui.graphics.Color, contentPadding: androidx.compose.foundation.layout.PaddingValues, onClick: kotlin.Function0<kotlin.Unit>?, gap: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1938,7 +2022,7 @@ public fun com.emmah.inshape.ui.components.InShapeCard(modifier: androidx.compos
     - contentPadding: STABLE (marked @Stable or @Immutable)
     - onClick: STABLE (function type)
     - gap: STABLE (marked @Stable or @Immutable)
-    - wash: STABLE (marked @Stable or @Immutable)
+    - shape: STABLE (marked @Stable or @Immutable)
     - content: STABLE (composable function type)
 
 @Composable
@@ -1973,15 +2057,16 @@ public fun com.emmah.inshape.ui.components.KeyValueRow(label: kotlin.String, val
     - onClick: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.ListCard(modifier: androidx.compose.ui.Modifier, content: @[ExtensionFunctionType] kotlin.Function1<com.emmah.inshape.ui.components.ListCardScope, kotlin.Unit>): kotlin.Unit
+public fun com.emmah.inshape.ui.components.ListCard(modifier: androidx.compose.ui.Modifier, grouped: kotlin.Boolean, content: @[ExtensionFunctionType] kotlin.Function1<com.emmah.inshape.ui.components.ListCardScope, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - modifier: STABLE (marked @Stable or @Immutable)
+    - grouped: STABLE (primitive type)
     - content: STABLE (function type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.ListRow(title: kotlin.String, modifier: androidx.compose.ui.Modifier, subtitle: kotlin.String?, leading: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, onClick: kotlin.Function0<kotlin.Unit>?, enabled: kotlin.Boolean, titleStyle: androidx.compose.ui.text.TextStyle, trailingValue: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, showChevron: kotlin.Boolean, details: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, titleColor: androidx.compose.ui.graphics.Color): kotlin.Unit
+public fun com.emmah.inshape.ui.components.ListRow(title: kotlin.String, modifier: androidx.compose.ui.Modifier, subtitle: kotlin.String?, leading: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, onClick: kotlin.Function0<kotlin.Unit>?, enabled: kotlin.Boolean, titleStyle: androidx.compose.ui.text.TextStyle, trailingValue: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, showChevron: kotlin.Boolean, details: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, titleColor: androidx.compose.ui.graphics.Color, grouped: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1997,6 +2082,7 @@ public fun com.emmah.inshape.ui.components.ListRow(title: kotlin.String, modifie
     - showChevron: STABLE (primitive type)
     - details: STABLE (composable function type)
     - titleColor: STABLE (marked @Stable or @Immutable)
+    - grouped: STABLE (primitive type)
 
 @Composable
 private fun com.emmah.inshape.ui.components.ListRowTitle(title: kotlin.String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, large: kotlin.Boolean): kotlin.Unit
@@ -2007,6 +2093,13 @@ private fun com.emmah.inshape.ui.components.ListRowTitle(title: kotlin.String, s
     - style: STABLE (marked @Stable or @Immutable)
     - color: STABLE (marked @Stable or @Immutable)
     - large: STABLE (primitive type)
+
+@Composable
+internal fun com.emmah.inshape.ui.components.MainPageHeader(content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
+  skippable: true
+  restartable: true
+  params:
+    - content: STABLE (composable function type)
 
 @Composable
 public fun com.emmah.inshape.ui.components.MenuAction(text: kotlin.String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, enabled: kotlin.Boolean, destructive: kotlin.Boolean): kotlin.Unit
@@ -2105,7 +2198,7 @@ public fun com.emmah.inshape.ui.components.ProgressSegments(states: kotlin.colle
     - onDarkSurface: STABLE (primitive type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.PushedHeader(onBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, title: kotlin.String, trailingText: kotlin.Boolean, titleContent: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, actions: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.RowScope, kotlin.Unit>): kotlin.Unit
+public fun com.emmah.inshape.ui.components.PushedHeader(onBack: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, title: kotlin.String, trailingText: kotlin.Boolean, titleContent: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?, displayTitle: kotlin.Boolean, actions: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.RowScope, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -2114,6 +2207,7 @@ public fun com.emmah.inshape.ui.components.PushedHeader(onBack: kotlin.Function0
     - title: STABLE (String is immutable)
     - trailingText: STABLE (primitive type)
     - titleContent: STABLE (composable function type)
+    - displayTitle: STABLE (primitive type)
     - actions: STABLE (composable function type)
 
 @Composable
@@ -2173,18 +2267,18 @@ public fun com.emmah.inshape.ui.components.ResponsiveRow(modifier: androidx.comp
     - content: STABLE (composable function type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.ScreenHeader(title: kotlin.String, modifier: androidx.compose.ui.Modifier, maxLines: kotlin.Int, titleStyle: androidx.compose.ui.text.TextStyle, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?): kotlin.Unit
+public fun com.emmah.inshape.ui.components.ScreenHeader(title: kotlin.String, modifier: androidx.compose.ui.Modifier, warm: kotlin.Boolean, subtitle: kotlin.String?, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - title: STABLE (String is immutable)
     - modifier: STABLE (marked @Stable or @Immutable)
-    - maxLines: STABLE (primitive type)
-    - titleStyle: STABLE (marked @Stable or @Immutable)
+    - warm: STABLE (primitive type)
+    - subtitle: STABLE (class with no mutable properties)
     - trailing: STABLE (composable function type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.ScreenTabs(options: kotlin.collections.List<kotlin.String>, selected: kotlin.Int, onSelect: kotlin.Function1<kotlin.Int, kotlin.Unit>, modifier: androidx.compose.ui.Modifier): kotlin.Unit
+public fun com.emmah.inshape.ui.components.ScreenTabs(options: kotlin.collections.List<kotlin.String>, selected: kotlin.Int, onSelect: kotlin.Function1<kotlin.Int, kotlin.Unit>, modifier: androidx.compose.ui.Modifier, grouped: kotlin.Boolean): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -2192,6 +2286,7 @@ public fun com.emmah.inshape.ui.components.ScreenTabs(options: kotlin.collection
     - selected: STABLE (primitive type)
     - onSelect: STABLE (function type)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - grouped: STABLE (primitive type)
 
 @Composable
 internal fun com.emmah.inshape.ui.components.ScrollableEditorSheet(title: kotlin.String, onDismiss: kotlin.Function0<kotlin.Unit>, modifier: androidx.compose.ui.Modifier, content: @[Composable] @[ExtensionFunctionType] androidx.compose.runtime.internal.ComposableFunction1<androidx.compose.foundation.layout.ColumnScope, kotlin.Unit>): kotlin.Unit
@@ -2215,12 +2310,13 @@ public fun com.emmah.inshape.ui.components.SearchField(value: kotlin.String, onC
     - enabled: STABLE (primitive type)
 
 @Composable
-public fun com.emmah.inshape.ui.components.SectionHeader(text: kotlin.String, modifier: androidx.compose.ui.Modifier, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?): kotlin.Unit
+public fun com.emmah.inshape.ui.components.SectionHeader(text: kotlin.String, modifier: androidx.compose.ui.Modifier, warm: kotlin.Boolean, trailing: @[Composable] androidx.compose.runtime.internal.ComposableFunction0<kotlin.Unit>?): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - text: STABLE (String is immutable)
     - modifier: STABLE (marked @Stable or @Immutable)
+    - warm: STABLE (primitive type)
     - trailing: STABLE (composable function type)
 
 @Composable
@@ -2318,6 +2414,15 @@ private fun com.emmah.inshape.ui.components.fieldColors(container: androidx.comp
   restartable: false
   params:
     - container: STABLE (marked @Stable or @Immutable)
+
+@Composable
+private fun com.emmah.inshape.ui.components.rememberControlledText(value: kotlin.String, onChange: kotlin.Function1<kotlin.String, kotlin.Unit>, observeText: kotlin.Boolean): androidx.compose.foundation.text.input.TextFieldState
+  skippable: false
+  restartable: false
+  params:
+    - value: STABLE (String is immutable)
+    - onChange: STABLE (function type)
+    - observeText: STABLE (primitive type)
 
 @Composable
 internal fun com.emmah.inshape.ui.components.reorderActions(canMoveUp: kotlin.Boolean, canMoveDown: kotlin.Boolean, onMove: kotlin.Function1<kotlin.Int, kotlin.Unit>): androidx.compose.ui.Modifier

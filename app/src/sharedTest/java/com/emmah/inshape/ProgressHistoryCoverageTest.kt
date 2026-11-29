@@ -28,6 +28,7 @@ import com.emmah.inshape.data.newId
 import com.emmah.inshape.demo.DemoFixtures
 import com.emmah.inshape.navigation.AppNavigation
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.longDate
 import com.emmah.inshape.ui.theme.shortDate
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
@@ -54,25 +55,28 @@ class ProgressHistoryCoverageTest {
 
     @Test fun weeklyCountsFollowPeriodAndAverageExcludesCurrentWeek() {
         launch("ProgressWithHistory", ui(R.string.weekly_counts))
-        compose.onNodeWithText("1,2").assertExists()
+        fun weekCount(date: String, count: Int) =
+            compose.onNode(hasText(ui(R.string.week_of_date, date)) and hasText(quantity(R.plurals.workout_count, count)))
+
         val disclosure = compose.onNodeWithText(ui(R.string.weekly_counts))
         disclosure.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, ui(R.string.collapsed)))
         compose.clickText(ui(R.string.weekly_counts))
         disclosure.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, ui(R.string.expanded)))
-        compose.onNode(hasText(ui(R.string.week_of_date, "21.9.")) and hasText(quantity(R.plurals.workout_count, 1))).assertExists()
-        compose.onNode(hasText(ui(R.string.week_of_date, "9.11.")) and hasText(quantity(R.plurals.workout_count, 2))).assertExists()
+        compose.onNodeWithText("1,9").assertExists()
+        weekCount("21.9.", 1).assertExists()
+        weekCount("9.11.", 2).assertExists()
 
         compose.clickText(ui(R.string.weeks_4))
         compose.onNodeWithText("2,3").assertExists()
-        compose.onNode(hasText(ui(R.string.week_of_date, "19.10.")) and hasText(quantity(R.plurals.workout_count, 3))).assertExists()
-        compose.onNode(hasText(ui(R.string.week_of_date, "21.9.")) and hasText(quantity(R.plurals.workout_count, 1))).assertDoesNotExist()
-        compose.onNode(hasText(ui(R.string.week_of_date, "9.11.")) and hasText(quantity(R.plurals.workout_count, 2))).assertExists()
+        weekCount("19.10.", 3).assertExists()
+        weekCount("21.9.", 1).assertDoesNotExist()
+        weekCount("9.11.", 2).assertExists()
 
         compose.clickText(ui(R.string.all))
-        compose.onNodeWithText("2,0").assertExists()
-        compose.onNode(hasText(ui(R.string.week_of_date, "21.9.")) and hasText(quantity(R.plurals.workout_count, 1))).assertExists()
+        compose.onNodeWithText("1,9").assertExists()
+        weekCount("21.9.", 1).assertExists()
         compose.clickText(ui(R.string.weekly_counts))
-        compose.onNode(hasText(ui(R.string.week_of_date, "9.11.")) and hasText(quantity(R.plurals.workout_count, 2))).assertDoesNotExist()
+        weekCount("9.11.", 2).assertDoesNotExist()
     }
 
     @Test fun exerciseComparisonUsesTheSelectedExercisesBasis() {
@@ -146,7 +150,9 @@ class ProgressHistoryCoverageTest {
                 )
             )
         }
-        compose.onNodeWithContentDescription(LocalDate.of(2026, 11, 4).shortDate() + ", " + ui(R.string.workout_recorded))
+        compose.onNodeWithContentDescription(
+            ui(R.string.day_workout_status, LocalDate.of(2026, 11, 4).longDate(), ui(R.string.workout_recorded), "")
+        )
             .performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText(resources.getQuantityString(R.plurals.duration_coverage, 1, 0, 1)).assertExists()
         compose.onNode(hasText("Recovery notes") and hasText(LocalDate.of(2026, 11, 4).shortDate())).assertExists()

@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emmah.inshape.data.EditorDraft
+import com.emmah.inshape.data.InvalidWorkoutInput
 import com.emmah.inshape.data.JournalRepository
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.ui.uiMessage
@@ -43,6 +44,7 @@ class JournalViewModel(val container: AppContainer) : ViewModel() {
     val snapshot = refreshes.flatMapLatest {
         flow {
             container.storageReady.await()
+            repository.ensureGymExercises()
             emitAll(repository.changes)
         }.onEach { readFailure.value = null }
             .catch { error ->
@@ -53,6 +55,8 @@ class JournalViewModel(val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val status = MutableStateFlow<SaveState>(SaveState.Idle)
     val saveState = status.asStateFlow()
+    private val invalidInput = MutableStateFlow<InvalidWorkoutInput?>(null)
+    internal val workoutInputError = invalidInput.asStateFlow()
     private val submissionStates = MutableStateFlow<Map<String, JournalSubmission>>(emptyMap())
     internal val submissions = submissionStates.asStateFlow()
     private val writes = Channel<PendingWrite>(Channel.UNLIMITED)
@@ -79,6 +83,9 @@ class JournalViewModel(val container: AppContainer) : ViewModel() {
             return false
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (error: InvalidWorkoutInput) {
+            invalidInput.value = error
+            saveFailure(error, retryable = false)
         } catch (error: java.io.IOException) {
             saveFailure(error, retryable = true)
         } catch (error: android.database.sqlite.SQLiteConstraintException) {
@@ -99,6 +106,10 @@ class JournalViewModel(val container: AppContainer) : ViewModel() {
         ++failureOccurrence
     )
     fun write(action: suspend JournalRepository.() -> Unit) = write(null, action)
+
+    internal fun clearWorkoutInputError(itemId: String, setId: String? = null) {
+        if (invalidInput.value?.let { it.itemId == itemId && it.setId == setId } == true) invalidInput.value = null
+    }
 
     fun write(onRejected: (() -> Unit)?, action: suspend JournalRepository.() -> Unit) {
         writes.trySend(PendingWrite({ repository.action() }, onRejected))

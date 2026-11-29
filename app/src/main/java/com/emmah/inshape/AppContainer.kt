@@ -1,6 +1,7 @@
 package com.emmah.inshape
 
 import android.content.Context
+import android.util.AtomicFile
 import android.util.Log
 import androidx.room.Room
 import com.emmah.inshape.data.JournalDatabase
@@ -9,6 +10,7 @@ import com.emmah.inshape.feature.music.MusicStore
 import com.emmah.inshape.feature.workout.ActiveWorkoutNotifier
 import com.emmah.inshape.feature.workout.activeNotice
 import java.io.File
+import java.security.KeyStore
 import java.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,18 +34,10 @@ class AppContainer(
     val context: Context,
     val clock: Clock = SystemLocalClock(),
     databaseName: String = JOURNAL_DATABASE_NAME,
-    val integrationsEnabled: Boolean = databaseName == JOURNAL_DATABASE_NAME,
-    assistantFixture: com.emmah.inshape.feature.assistant.AssistantGateway? = null,
-    assistantCredentialsFixture: com.emmah.inshape.feature.assistant.AssistantCredentials? = null
+    val integrationsEnabled: Boolean = databaseName == JOURNAL_DATABASE_NAME
 ) {
 
     val themeSettings = com.emmah.inshape.ui.theme.ThemeSettings(context)
-    private val assistantKeyStore = if (integrationsEnabled) com.emmah.inshape.feature.assistant.AssistantKeyStore(context) else null
-    internal val assistantUsage = if (integrationsEnabled) com.emmah.inshape.feature.assistant.AssistantUsageLog(context) else null
-    val assistantCredentials = assistantCredentialsFixture ?: assistantKeyStore
-    val assistant = assistantFixture
-        ?: assistantKeyStore?.let { store -> com.emmah.inshape.feature.assistant.OpenAiGateway(store::read, usageLog = assistantUsage) }
-        ?: com.emmah.inshape.feature.assistant.DisabledAssistant
     val programs by lazy {
         context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use {
             com.emmah.inshape.feature.program.ProgramCatalog.read(it.readText())
@@ -58,7 +52,9 @@ class AppContainer(
         .addMigrations(
             com.emmah.inshape.data.journalMigration1To2,
             com.emmah.inshape.data.journalMigration2To3,
-            com.emmah.inshape.data.journalMigration3To4
+            com.emmah.inshape.data.journalMigration3To4,
+            com.emmah.inshape.data.journalMigration4To5,
+            com.emmah.inshape.data.journalMigration5To6
         )
         .build()
     val repository = JournalRepository(database, clock, context)
@@ -75,6 +71,7 @@ class AppContainer(
     val storageReady = scope.async { backups.recoverOwnedStaging() }
     init {
         if (integrationsEnabled) {
+            launchIntegration("retired assistant storage", ::removeRetiredAssistantStorage)
             scope.launch { com.emmah.inshape.widget.WidgetUpdater.publishPreview(context) }
             observeIntegration("active workout", repository.changes.map { it.activeNotice() }.distinctUntilChanged()) {
                 ActiveWorkoutNotifier(context).reconcile(it)
@@ -100,6 +97,30 @@ class AppContainer(
                     com.emmah.inshape.health.HealthSyncWorker.enqueue(context, retryNow = it.any { row -> row.third == "DELETE" })
                 }
             }
+        }
+    }
+
+    private fun removeRetiredAssistantStorage() {
+        val credential = File(context.noBackupFilesDir, "openai-credential.bin")
+        if (listOf(credential, File(credential.path + ".bak"), File(credential.path + ".new")).any(File::exists)) {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            store.deleteEntry("inshape.assistant.openai.v1")
+            store.deleteEntry("inshape.assistant.openai.v1.authenticated")
+            AtomicFile(credential).delete()
+        }
+        context.deleteSharedPreferences("assistant_usage")
+        context.deleteSharedPreferences("assistant_voice")
+        val captures = File(context.cacheDir, "assistant-camera")
+        captures.listFiles { _, name -> name.startsWith("capture-") && name.endsWith(".jpg") }
+            ?.forEach(::deleteRetiredAssistantCacheEntry)
+        deleteRetiredAssistantCacheEntry(captures)
+        context.cacheDir.listFiles { _, name -> name.startsWith("inshape-recording-") && name.endsWith(".m4a") }
+            ?.forEach(::deleteRetiredAssistantCacheEntry)
+    }
+
+    private fun deleteRetiredAssistantCacheEntry(file: File) {
+        if (!file.delete() && file.exists()) {
+            Log.w("AppContainer", "Could not delete a retired assistant cache entry")
         }
     }
 

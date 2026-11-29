@@ -17,6 +17,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.decimalDisplay
+import kotlinx.coroutines.channels.Channel
 
 @Composable
 private fun fieldColors(container: Color): TextFieldColors = TextFieldDefaults.colors(
@@ -78,13 +81,15 @@ internal fun fieldBorder(focused: Boolean, isError: Boolean = false): BorderStro
 }
 
 @Composable
-private fun rememberControlledText(value: String, onChange: (String) -> Unit): TextFieldState {
+private fun rememberControlledText(value: String, onChange: (String) -> Unit, observeText: Boolean = true): TextFieldState {
     val state = remember { TextFieldState(value) }
     val currentValue by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { text ->
-            if (text != currentValue) currentOnChange(text)
+    if (observeText) {
+        LaunchedEffect(state) {
+            snapshotFlow { state.text.toString() }.collect { text ->
+                if (text != currentValue) currentOnChange(text)
+            }
         }
     }
     LaunchedEffect(value) {
@@ -156,48 +161,80 @@ fun NumberField(
         if (focused && !readOnly) bringIntoView.bringIntoView()
     }
     val fieldModifier = modifier.bringIntoViewRequester(bringIntoView)
-    val active = focused || highlighted
-    val border = if (compact || setTable) {
-        if (active) Modifier.border(Dimens.chartOutline, colors.ink, InShapeShapes.field) else Modifier
-    } else {
-        Modifier.border(fieldBorder(active), InShapeShapes.field)
+    val border = Modifier.border(
+        if (highlighted && !focused) BorderStroke(Dimens.ring, colors.fieldBorder) else fieldBorder(focused),
+        InShapeShapes.field
+    )
+    val fill = when {
+        !setTable -> colors.background
+        highlighted -> colors.surface
+        else -> colors.surfaceStrong
     }
     val displayedValue = if (decimal) value.decimalDisplay() else value
     val keyboard =
         KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number)
+    val state = if (compact || setTable) rememberControlledText(displayedValue, onValueChange, observeText = !setTable) else null
+    val transformation = if (setTable) {
+        val edits = remember { Channel<String>(Channel.CONFLATED) }
+        val onEdit by rememberUpdatedState(onValueChange)
+        LaunchedEffect(edits) {
+            for (edit in edits) onEdit(edit)
+        }
+        remember(edits) {
+            InputTransformation {
+                // User replacement can confirm a suggestion without changing its displayed value.
+                if (changes.changeCount > 0) edits.trySend(asCharSequence().toString())
+            }
+        }
+    } else {
+        null
+    }
     if (compact) {
-        val state = rememberControlledText(displayedValue, onValueChange)
         Surface(
             fieldModifier.heightIn(min = Dimens.setField).then(border),
-            color = if (highlighted) colors.background else colors.surface,
+            color = fill,
             shape = InShapeShapes.field
         ) {
             Box(Modifier.padding(Dimens.innerSmall), contentAlignment = Alignment.Center) {
                 BasicTextField(
-                    state,
+                    checkNotNull(state),
                     modifier = Modifier.fillMaxWidth().semantics {
                         contentDescription =
                             label
                     },
                     readOnly = readOnly, lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = com.emmah.inshape.ui.theme.InShapeType.setValue.copy(
+                    textStyle = (if (highlighted) InShapeType.workoutValue else InShapeType.recordedValue).copy(
                         color = InShapeTheme.colors.text,
                         textAlign = TextAlign.Center
                     ),
-                    keyboardOptions = keyboard, interactionSource = interaction,
+                    keyboardOptions = keyboard, interactionSource = interaction, inputTransformation = transformation,
                     cursorBrush = SolidColor(
                         InShapeTheme.colors.ink
                     )
                 )
             }
         }
+    } else if (state != null) {
+        MaterialTextField(
+            state = state,
+            modifier = fieldModifier.heightIn(min = Dimens.button).then(border),
+            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            readOnly = readOnly,
+            textStyle = if (highlighted) InShapeType.workoutValue else InShapeType.recordedValue,
+            colors = fieldColors(fill),
+            shape = InShapeShapes.field,
+            keyboardOptions = keyboard,
+            interactionSource = interaction,
+            inputTransformation = transformation
+        )
     } else {
         MaterialTextField(
             displayedValue, onValueChange, fieldModifier.heightIn(min = Dimens.button).then(border),
             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
             singleLine = true, readOnly = readOnly,
             textStyle = MaterialTheme.typography.titleLarge,
-            colors = fieldColors(if (setTable) colors.surface else colors.background),
+            colors = fieldColors(colors.background),
             shape = InShapeShapes.field,
             keyboardOptions = keyboard,
             interactionSource = interaction
@@ -212,7 +249,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
     val state = rememberControlledText(value, onChange)
     Surface(
         modifier.heightIn(min = Dimens.touch),
-        color = InShapeTheme.colors.background,
+        color = InShapeTheme.colors.surface,
         border = fieldBorder(focused),
         shape = InShapeShapes.field
     ) {

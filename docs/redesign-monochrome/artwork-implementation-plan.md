@@ -114,34 +114,33 @@ For unmatched custom names use the neutral equipment still life in the detail pa
 | Artwork source | English whole-name aliases | Finnish whole-name aliases |
 | --- | --- | --- |
 | [lat_pulldown.webp](artwork/exercises/lat_pulldown.webp) | Lat pulldown, Pulldown machine, Lat pull-down | Ylätalja |
-| [seated_row.webp](artwork/exercises/seated_row.webp) | Seated row, Seated cable row, Low cable row | Alatalja, Alataljasoutu |
+| [machine_row.webp](artwork/exercises/machine_row.webp) | Seated row, Machine row | Vaakasoutu laitteessa, Yläselän soutu |
+| [seated_row.webp](artwork/exercises/seated_row.webp) | Seated cable row, Low cable row | Alatalja, Alataljalaite, Alataljasoutu |
 | [chest_press.webp](artwork/exercises/chest_press.webp) | Chest press, Seated chest press | Rintaprässi |
-| [leg_curl.webp](artwork/exercises/leg_curl.webp) | Seated leg curl, Leg curl | Reisikoukistus istuen, Reiden koukistus istuen |
-| [leg_press.webp](artwork/exercises/leg_press.webp) | 45 degree leg press, 45° leg press, Leg press | Jalkaprässi 45°, Jalkaprässi |
+| [leg_extension_curl.webp](artwork/exercises/leg_extension_curl.webp) | Seated leg curl, Leg curl, Leg extension, Knee extension machine | Polven koukistus istuen, Polven ojennus istuen, Reiden koukistus istuen, Reisikoukistus istuen, Reiden ojennus, Reisiojennus, Reiden ojennus ja koukistus |
+| [leg_press.webp](artwork/exercises/leg_press.webp) | Leg press, Horizontal leg press, Seated horizontal leg press | Jalkaprässi, Vaakajalkaprässi, Jalkaprässi istuen |
 | [stationary_bike.webp](artwork/exercises/stationary_bike.webp) | Upright bike, Stationary bike, Warm-up bike | Pystykuntopyörä, Kuntopyörä |
 | [assisted_pull_up.webp](artwork/exercises/assisted_pull_up.webp) | Assisted pull-up machine, Assisted chin and dip | Avustettu leuanveto, Avustettu dippi |
-| [shoulder_press.webp](artwork/exercises/shoulder_press.webp) | Shoulder press machine, Seated machine shoulder press | Olkapääprässi, Pystypunnerrus laitteessa |
+| [shoulder_press.webp](artwork/exercises/shoulder_press.webp) | Shoulder press machine, Seated machine shoulder press | Olkapääprässi, Pystypunnerruslaite, Pystypunnerrus laitteessa |
 | [incline_chest_press.webp](artwork/exercises/incline_chest_press.webp) | Incline chest press, Incline press machine | Vinopenkkiprässi |
 | [pec_fly_rear_delt.webp](artwork/exercises/pec_fly_rear_delt.webp) | Pec deck, Rear delt fly machine, Pectoral fly machine | Peck deck, Takaolkapäälaite, Rintaperhonen |
 | [lateral_raise.webp](artwork/exercises/lateral_raise.webp) | Lateral raise machine, Seated machine lateral raise | Sivuvipulaite, Sivuvipunosto laitteessa |
 | [high_row.webp](artwork/exercises/high_row.webp) | High row, Iso-lateral high row | Ylävetosoutu |
 | [t_bar_row.webp](artwork/exercises/t_bar_row.webp) | Chest-supported T-bar row, T-bar row machine | Rintatuettu T-tankosoutu |
 | [biceps_curl.webp](artwork/exercises/biceps_curl.webp) | Biceps curl machine, Preacher curl machine | Hauiskääntölaite, Hauiskääntö laitteessa |
-| [triceps_press.webp](artwork/exercises/triceps_press.webp) | Seated dip machine, Triceps press machine | Ojentajaprässi, Dippiprässi |
+| [triceps_press.webp](artwork/exercises/triceps_press.webp) | Seated dip machine, Triceps press machine | Ojentajaprässi, Dippipunnerruslaite, Dippiprässi |
 | [lat_pullover.webp](artwork/exercises/lat_pullover.webp) | Pullover machine, Plate-loaded pullover | Pullover-laite |
-| [leg_extension.webp](artwork/exercises/leg_extension.webp) | Leg extension, Knee extension machine | Reisiojennus, Reiden ojennus |
 | [prone_leg_curl.webp](artwork/exercises/prone_leg_curl.webp) | Prone leg curl, Lying leg curl | Reisikoukistus maaten |
-| [horizontal_leg_press.webp](artwork/exercises/horizontal_leg_press.webp) | Horizontal leg press, Seated horizontal leg press | Vaakajalkaprässi |
 | [hack_squat.webp](artwork/exercises/hack_squat.webp) | Hack squat, Hack squat machine | Hack-kyykky |
 | [belt_squat.webp](artwork/exercises/belt_squat.webp) | Belt squat, Belt squat machine | Vyökyykky |
 | [hip_thrust.webp](artwork/exercises/hip_thrust.webp) | Hip thrust machine, Glute drive machine | Lantionnostolaite, Lantionnosto laitteessa |
-| [hip_abduction_adduction.webp](artwork/exercises/hip_abduction_adduction.webp) | Hip abduction machine, Hip adduction machine, Hip abductor/adductor | Loitonnuslaite, Lähennyslaite, Loitonnus ja lähennys |
+| [hip_abduction_adduction.webp](artwork/exercises/hip_abduction_adduction.webp) | Hip abduction machine, Hip adduction machine, Hip abductor/adductor | Loitonnuslaite, Lähennyslaite, Reiden lähennys, Reiden loitonnus, Reiden lähennys-loitonnus, Reiden lähennys ja loitonnus, Loitonnus ja lähennys |
 | [glute_kickback.webp](artwork/exercises/glute_kickback.webp) | Glute kickback machine, Rear kick machine | Pakarapotkulaite |
 | [seated_calf_raise.webp](artwork/exercises/seated_calf_raise.webp) | Seated calf raise, Seated calf machine | Pohjelaite istuen |
 | [standing_calf_raise.webp](artwork/exercises/standing_calf_raise.webp) | Standing calf raise machine, Standing calf machine | Pohjelaite seisten |
 | [abdominal_crunch.webp](artwork/exercises/abdominal_crunch.webp) | Abdominal crunch machine, Ab crunch machine | Vatsarutistuslaite |
 | [back_extension.webp](artwork/exercises/back_extension.webp) | Seated back extension machine, Back extension machine | Selänojennuslaite |
-| [torso_rotation.webp](artwork/exercises/torso_rotation.webp) | Torso rotation machine, Rotary torso | Vartalonkiertolaite |
+| [torso_rotation.webp](artwork/exercises/torso_rotation.webp) | Torso rotation machine, Rotary torso | Vartalon kiertolaite, Vartalonkiertolaite |
 | [dual_adjustable_pulley.webp](artwork/exercises/dual_adjustable_pulley.webp) | Dual adjustable pulley, Cable crossover, Functional trainer | Ristikkäistalja, Säädettävä ristikkäistalja |
 | [smith_machine.webp](artwork/exercises/smith_machine.webp) | Smith machine, Smith squat | Smith-laite, Smith-kyykky |
 | [power_rack.webp](artwork/exercises/power_rack.webp) | Power rack, Power cage | Voimahäkki, Kyykkyhäkki |

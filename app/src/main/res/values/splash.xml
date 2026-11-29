@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.InShape.Launch" parent="@style/Theme.InShape" />
+    <color name="splash_canvas">#FFFFFF</color>
+    <color name="splash_steel">#0D0D0E</color>
+    <color name="splash_pulse">#D2261B</color>
+    <string name="splash_pulse_path" translatable="false">M35,72 L55,72 L62,65 L68,83 L75,51 L81,78 L87,72 L109,72</string>
+    <string name="splash_shaft_path" translatable="false">M49,72 L57,72 L63,72 L68,72 L75,72 L81,72 L87,72 L95,72</string>
+</resources>

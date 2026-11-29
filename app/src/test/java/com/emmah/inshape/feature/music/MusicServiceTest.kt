@@ -1,7 +1,5 @@
 package com.emmah.inshape.feature.music
 
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -23,7 +21,6 @@ import androidx.room.Room
 import com.emmah.inshape.InShapeApplication
 import com.emmah.inshape.R
 import java.io.FileNotFoundException
-import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
@@ -112,7 +109,7 @@ class MusicServiceTest {
     }
 
     @Test
-    fun sessionRestrictsCustomCommandsAndRestoresBaseVolumeAfterDucking() {
+    fun sessionRestrictsCustomCommands() {
         val callback = callback()
         val foreign = controller(Process.myUid() + 1)
         assertFalse(callback.onConnect(session, foreign).isAccepted)
@@ -125,25 +122,11 @@ class MusicServiceTest {
         assertTrue(ownerCommands.availableSessionCommands.contains(chooseQueue))
         assertFalse(ownerCommands.availablePlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
         assertFalse(ownerCommands.availablePlayerCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
-        assertEquals(SessionError.ERROR_PERMISSION_DENIED, callback.onCustomCommand(session, trusted, endPlayback, Bundle.EMPTY).get().resultCode)
+        assertEquals(
+            SessionError.ERROR_PERMISSION_DENIED,
+            callback.onCustomCommand(session, trusted, endPlayback, Bundle.EMPTY).get().resultCode
+        )
         assertEquals(listOf(pulse.id, dusk.id), queue())
-
-        command(assistantGainChange, gain("first", 0.5f))
-        assertEquals(0.5f, session.player.volume, 0f)
-        command(assistantGainChange, gain("second", 0.25f))
-        command(assistantGainChange, gain("first"))
-        assertEquals(0.25f, session.player.volume, 0f)
-        command(assistantGainChange, gain("ignored".repeat(10), 0f))
-        assertEquals(0.25f, session.player.volume, 0f)
-
-        session.player.volume = 0.8f
-        await("ducking applied to new volume") { session.player.volume == 0.2f }
-        command(assistantGainChange, gain("second"))
-        assertEquals(0.8f, session.player.volume, 0f)
-        command(assistantGainChange, gain("watchdog", -1f))
-        assertEquals(0f, session.player.volume, 0f)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(46))
-        assertEquals(0.8f, session.player.volume, 0f)
     }
 
     @Test
@@ -239,10 +222,6 @@ class MusicServiceTest {
 
             playback.playAfterCurrent(pulse)
             await("repeated track") { playback.state.value.queue.map { it.id } == listOf(dusk.id, pulse.id, pulse.id) }
-            playback.assistantGain("guide", 0.3f)
-            await("ducking") { session.player.volume == 0.3f }
-            playback.assistantGain("guide", null)
-            await("restored volume") { session.player.volume == 1f }
             playback.start(listOf(dusk.copy(id = "not-in-library")))
             await("unavailable track") { playback.state.value.error == app.getString(R.string.no_available_songs) }
             verifyPlayableSelection(playback)
@@ -301,11 +280,6 @@ class MusicServiceTest {
 
     private fun tracks(vararg ids: String) = Bundle().apply { putStringArrayList(MUSIC_IDS, ArrayList(ids.toList())) }
 
-    private fun gain(owner: String, value: Float? = null) = Bundle().apply {
-        putString("owner", owner)
-        if (value != null) putFloat("gain", value)
-    }
-
     private fun occurrence(id: String) = Bundle().apply {
         putString(MUSIC_OCCURRENCE, id)
         putLong(MUSIC_POSITION, 30_000L)
@@ -325,10 +299,8 @@ class MusicServiceTest {
         assertTrue("Expected $description", reached)
     }
 
-    class PendingAudioProvider : ContentProvider() {
+    class PendingAudioProvider : MusicContentProviderFixture() {
         val release = CountDownLatch(1)
-
-        override fun onCreate(): Boolean = true
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             // Keep the player buffering without decoding or opening an audio output.
@@ -349,11 +321,5 @@ class MusicServiceTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?
         ): Cursor? = null
-
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
-        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
-
-        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
     }
 }

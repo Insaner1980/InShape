@@ -56,9 +56,15 @@ object DemoFixtures {
             "TodayMobility",
             "TodayShort",
             "ProgressWithoutAttendance",
-            "ProgramWorkout"
+            "ProgramWorkout",
+            "TodayStrengthWithHistory"
         )
-    private val artworkRoutines = mapOf("TodayStrength" to routineId, "TodayMobility" to id("mobility"), "TodayShort" to id("short"))
+    private val artworkRoutines = mapOf(
+        "TodayStrength" to routineId,
+        "TodayMobility" to id("mobility"),
+        "TodayShort" to id("short"),
+        "TodayStrengthWithHistory" to routineId
+    )
     fun route(state: String): String = when (state) {
         "FinishSummary" -> "finish/$activeId"
         "ActiveWorkoutPartiallyDone", "WorkoutWithMusic" -> "workout/$activeId"
@@ -119,6 +125,7 @@ object DemoFixtures {
                 name = when (key) {
                     "Lämmittelypyörä" -> context.getString(R.string.exercise_warm_up_bike)
                     "Rintapunnerruslaite" -> context.getString(R.string.exercise_chest_press)
+                    "Reiden koukistus istuen" -> context.getString(R.string.exercise_leg_curl)
                     "Ylätalja kuminauhalla" -> context.getString(R.string.exercise_band_pulldown)
                     else -> key
                 },
@@ -388,7 +395,7 @@ object DemoFixtures {
             routineItems.filter { selectedRoutine == null || it.routineId == selectedRoutine }.forEach { dao.put(it) }
             val workouts = when {
                 state == "SparseHistory" -> fixtures.workouts.take(1)
-                state == "ProgressWithoutAttendance" || selectedRoutine != null -> emptyList()
+                state == "ProgressWithoutAttendance" || (selectedRoutine != null && state != "TodayStrengthWithHistory") -> emptyList()
                 else -> fixtures.workouts
             }
             val workoutIds = workouts.map { it.id }.toSet()

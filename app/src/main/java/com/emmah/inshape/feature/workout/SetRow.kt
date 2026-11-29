@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
@@ -24,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +34,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.emmah.inshape.JournalViewModel
@@ -63,9 +68,10 @@ fun SetTableHeader(basis: String, modifier: Modifier = Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                 Text(
                     stringResource(R.string.set_number_column),
-                    Modifier.width(Dimens.setNumber),
+                    Modifier.width(Dimens.touch),
                     style = MaterialTheme.typography.labelSmall,
-                    color = InShapeTheme.colors.textSecondary
+                    color = InShapeTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center
                 )
                 Text(
                     stringResource(MeasurementBasis.fromKey(basis).columnLabel),
@@ -92,9 +98,17 @@ fun SetTableHeader(basis: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, modifier: Modifier = Modifier, highlighted: Boolean = false) {
+fun SetRow(
+    set: SessionSet,
+    number: Int,
+    basis: String,
+    vm: JournalViewModel,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    inputError: Int? = null
+) {
     val complete = set.completedAt != null
-    // Reopening a completed set starts from the saved values, including assistant changes.
+    // Reopening a completed set starts from the saved values.
     var load by rememberSaveable(set.id, set.suggestedLoad, complete) { mutableStateOf(set.rawLoad) }
     var reps by rememberSaveable(set.id, complete) { mutableStateOf(set.rawReps) }
     var editing by remember { mutableStateOf(false) }
@@ -103,13 +117,12 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
     val unit = stringResource(MeasurementBasis.fromKey(basis).columnLabel)
     val colors = InShapeTheme.colors
 
-    @Composable fun Options(compact: Boolean = false) {
+    @Composable fun Options() {
         val optionsDescription = stringResource(R.string.set_options, number)
-        val indexWidth = if (compact) Modifier.width(Dimens.setNumber) else Modifier.widthIn(min = Dimens.setNumber)
         Box {
             TextButton(
                 { menu = true },
-                indexWidth.heightIn(min = Dimens.touch).semantics {
+                Modifier.size(Dimens.touch).semantics {
                     contentDescription =
                         optionsDescription
                 },
@@ -118,12 +131,17 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                 Text(
                     number.toString(),
                     style = InShapeType.numeric,
-                    color = if (complete) colors.textSecondary else colors.text
+                    color = when {
+                        complete -> colors.textSecondary
+                        highlighted -> colors.currentSetText
+                        else -> colors.text
+                    }
                 )
             }
             AppMenu(menu, { menu = false }) {
                 MenuAction(stringResource(R.string.remove_set_number, number), Icons.Outlined.Delete, {
                     menu = false
+                    vm.clearWorkoutInputError(set.itemId, set.id)
                     vm.write { removeSet(set.id) }
                 }, destructive = true)
             }
@@ -149,7 +167,7 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                 modifier = modifier.heightIn(min = Dimens.setField).semantics {
                     contentDescription = correctDescription
                 },
-                color = colors.surface,
+                color = Color.Transparent,
                 shape = InShapeShapes.field
             ) {
                 Column(
@@ -158,15 +176,23 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!compact) Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                    Text(completedValue, style = InShapeType.setValue)
+                    Text(completedValue, style = InShapeType.recordedValue)
                 }
             }
         } else {
+            val errorSource = if (decimal) R.string.invalid_load else R.string.invalid_reps
+            val fieldError = inputError?.takeIf { it == errorSource }?.let { stringResource(it) }
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(fieldError) {
+                if (fieldError != null) focus.requestFocus()
+            }
             NumberField(
                 draftValue,
                 onChange,
                 label,
-                modifier,
+                modifier.focusRequester(focus).then(
+                    if (fieldError == null) Modifier else Modifier.semantics { error(fieldError) }
+                ),
                 decimal = decimal,
                 compact = compact,
                 highlighted = highlighted,
@@ -177,14 +203,19 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
 
     val changeLoad: (String) -> Unit = {
         load = it
-        vm.write { saveSetDraft(set.id, it, reps) }
+        vm.clearWorkoutInputError(set.itemId, set.id)
+        vm.write { saveSetDraft(set.id, load = it) }
     }
     val changeReps: (String) -> Unit = {
         reps = it
-        vm.write { saveSetDraft(set.id, load, it) }
+        vm.clearWorkoutInputError(set.itemId, set.id)
+        vm.write { saveSetDraft(set.id, reps = it) }
     }
 
-    val changeCompletion: (Boolean) -> Unit = { vm.write { setSetCompleted(set.id, it) } }
+    val changeCompletion: (Boolean) -> Unit = {
+        vm.clearWorkoutInputError(set.itemId, set.id)
+        vm.write { setSetCompleted(set.id, it) }
+    }
     BoxWithConstraints(modifier) {
         if (maxWidth < Dimens.setFallback ||
             LocalDensity.current.fontScale >= 1.3f
@@ -201,7 +232,7 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    SetCompletionControl(complete, number, changeCompletion)
+                    SetCompletionControl(complete, highlighted, number, changeCompletion)
                 }
                 SetValue(unit, set.load.orEmpty().decimalDisplay(), load, changeLoad, Modifier.fillMaxWidth(), decimal = true)
                 SetValue(stringResource(R.string.reps), set.reps?.toString().orEmpty(), reps, changeReps, Modifier.fillMaxWidth())
@@ -211,7 +242,7 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                 horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Options(compact = true)
+                Options()
                 SetValue(unit, set.load.orEmpty().decimalDisplay(), load, changeLoad, Modifier.weight(1f), decimal = true, compact = true)
                 SetValue(
                     stringResource(R.string.reps),
@@ -221,28 +252,36 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
                     Modifier.weight(1f),
                     compact = true
                 )
-                SetCompletionControl(complete, number, changeCompletion)
+                SetCompletionControl(complete, highlighted, number, changeCompletion)
             }
         }
+    }
+    if (!complete && inputError != null) {
+        Text(stringResource(inputError), style = MaterialTheme.typography.labelSmall, color = colors.error)
     }
     if (editing) {
         var correctionLoad by remember { mutableStateOf(set.load ?: "") }
         var correctionReps by remember { mutableStateOf(set.reps?.toString() ?: "") }
         var correctionRir by remember { mutableStateOf(set.rir?.toString() ?: "") }
         EditorSheet(stringResource(R.string.correct_set_number, number), { editing = false }) {
-            NumberField(correctionLoad, { correctionLoad = it }, unit, decimal = true)
-            NumberField(
-                correctionReps,
-                { correctionReps = it },
-                if (set.perSide ==
-                    true
-                ) {
-                    stringResource(R.string.reps_per_side)
-                } else {
-                    stringResource(R.string.reps)
-                }
-            )
-            NumberField(correctionRir, { correctionRir = it }, stringResource(R.string.rir_optional))
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)
+            ) {
+                NumberField(correctionLoad, { correctionLoad = it }, unit, decimal = true)
+                NumberField(
+                    correctionReps,
+                    { correctionReps = it },
+                    if (set.perSide ==
+                        true
+                    ) {
+                        stringResource(R.string.reps_per_side)
+                    } else {
+                        stringResource(R.string.reps)
+                    }
+                )
+                NumberField(correctionRir, { correctionRir = it }, stringResource(R.string.rir_optional))
+            }
             ActionRow(Modifier.align(Alignment.End)) {
                 DialogAction(stringResource(R.string.cancel), { editing = false })
                 DialogAction(stringResource(R.string.update), {
@@ -266,39 +305,27 @@ fun SetRow(set: SessionSet, number: Int, basis: String, vm: JournalViewModel, mo
 }
 
 @Composable
-private fun SetCompletionControl(complete: Boolean, number: Int, onChange: (Boolean) -> Unit) {
+private fun SetCompletionControl(complete: Boolean, current: Boolean, number: Int, onChange: (Boolean) -> Unit) {
     val colors = InShapeTheme.colors
+    val shape = InShapeShapes.field
+    val mark = when {
+        complete -> Modifier.background(colors.ink, shape)
+        current -> Modifier.background(colors.currentSet, shape)
+        else -> Modifier.border(Dimens.line, colors.fieldBorder, shape)
+    }
     Box(Modifier.size(Dimens.setField), contentAlignment = Alignment.Center) {
-        IconToggleButton(
-            complete,
-            onChange,
-            Modifier.size(
-                Dimens.check
-            ).background(if (complete) colors.ink else Color.Transparent, InShapeShapes.pill)
-                .then(
-                    if (complete) {
-                        Modifier
-                    } else {
-                        Modifier.border(
-                            Dimens.chartOutline,
-                            colors.textSecondary,
-                            InShapeShapes.pill
-                        )
+        IconToggleButton(complete, onChange, Modifier.size(Dimens.touch)) {
+            Box(Modifier.size(Dimens.weekDay).then(mark), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.Check,
+                    stringResource(if (complete) R.string.undo_set_number else R.string.complete_set_number, number),
+                    tint = when {
+                        complete -> colors.onInk
+                        current -> colors.onCurrentSet
+                        else -> colors.textSecondary
                     }
                 )
-        ) {
-            Icon(
-                Icons.Outlined.Check,
-                if (complete) {
-                    stringResource(
-                        R.string.undo_set_number,
-                        number
-                    )
-                } else {
-                    stringResource(R.string.complete_set_number, number)
-                },
-                tint = if (complete) colors.onInk else colors.textSecondary
-            )
+            }
         }
     }
 }

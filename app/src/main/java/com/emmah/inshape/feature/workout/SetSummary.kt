@@ -22,8 +22,15 @@ fun itemSummary(context: Context, item: WorkoutItem): String = when {
     else -> context.getString(R.string.not_completed)
 }
 
-internal fun plannedItemSummary(context: Context, item: WorkoutItem): String = item.row.targetDurationSeconds?.let(::formatDuration)
-    ?: setSummary(context, MeasurementBasis.fromKey(item.row.basis), item.sets.map { SetTarget(it.suggestedLoad, it.suggestedReps) })
+internal fun plannedItemSummary(context: Context, item: WorkoutItem): String {
+    item.row.targetDurationSeconds?.let { return formatDuration(it) }
+    val hasOnlyRepTargets = item.sets.all { it.plannedReps != null && it.suggestedReps == null && it.suggestedLoad == null }
+    return if (item.sets.isNotEmpty() && hasOnlyRepTargets) {
+        context.getString(R.string.program_slot, item.sets.size, item.sets.first().plannedReps!!.localizedDisplay(context))
+    } else {
+        setSummary(context, MeasurementBasis.fromKey(item.row.basis), item.sets.map { SetTarget(it.suggestedLoad, it.suggestedReps) })
+    }
+}
 
 internal fun setSummary(context: Context, basis: MeasurementBasis, sets: List<SetTarget>): String {
     if (sets.isEmpty()) return ""

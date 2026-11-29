@@ -25,6 +25,35 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ProgramEnrollmentTest {
+    @Test fun aThirtyMinuteProgramVisitCountsWithoutConsumingTheScheduledDay() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()
+        try {
+            val start = Instant.parse("2026-11-20T12:00:00Z")
+            val repo = JournalRepository(db, Clock.fixed(start, ZoneOffset.UTC), testContext())
+            val catalog = ProgramCatalog.read(context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { it.readText() })
+            val program = catalog.programs.first()
+            val day = program.sessions.first()
+            val choices = day.exercises.associate { it.exerciseId to null }
+            repo.enrollProgram(catalog.schemaVersion, program, choices)
+            val enrollment = requireNotNull(repo.snapshot().programEnrollment)
+            val visit = ProgramVisit(enrollment, day, ProgramVisitMode.STANDARD, choices = choices, sequence = program.sequence)
+            val id = repo.startWorkout(StartSource.Program(visit))
+            assertEquals(7, repo.snapshot().active?.items?.size)
+            assertTrue(repo.finishLiveWorkout(id, start.plusSeconds(1800)))
+            val snapshot = repo.snapshot()
+            val saved = snapshot.history.single()
+            assertEquals(1800L, saved.row.durationSeconds)
+            assertTrue(saved.qualifiesForAttendance)
+            assertEquals(0, saved.performedCount)
+            assertTrue(saved.items.all { it.completedSets.isEmpty() })
+            assertTrue(snapshot.checkIns.isEmpty())
+            assertEquals(enrollment, snapshot.programEnrollment)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun personalDaysUseLocalIdentityAndRejectStaleChangesWithoutTouchingTheWorkout() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()

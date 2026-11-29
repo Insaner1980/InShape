@@ -28,7 +28,6 @@ import androidx.room.withTransaction
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
 import com.emmah.inshape.data.JournalSnapshot
-import com.emmah.inshape.data.Workout
 import com.emmah.inshape.data.WorkoutEntity
 import com.emmah.inshape.data.WorkoutTiming
 import com.emmah.inshape.data.newId
@@ -53,6 +52,7 @@ import com.emmah.inshape.ui.theme.dateTime
 import com.emmah.inshape.ui.theme.displayedDurationSeconds
 import com.emmah.inshape.ui.theme.displayedIntervalSeconds
 import com.emmah.inshape.ui.theme.formatDuration
+import com.emmah.inshape.ui.theme.longDate
 import com.emmah.inshape.ui.theme.shortDate
 import com.emmah.inshape.ui.theme.workoutTime
 import java.time.Instant
@@ -106,8 +106,6 @@ fun WorkoutTimingEditor(id: String, data: JournalSnapshot, vm: JournalViewModel,
         form = value
         vm.saveDraft(key, "timing", Json.encodeToString(value))
     }
-    var picker by rememberSaveable { mutableStateOf<String?>(null) }
-    var endpoint by rememberSaveable { mutableStateOf<String?>(null) }
     val stale = form.revision != workout.row.revision
     Page(modifier, bottomBar = {
         PrimaryButton(stringResource(R.string.save_correction), {
@@ -146,46 +144,83 @@ fun WorkoutTimingEditor(id: String, data: JournalSnapshot, vm: JournalViewModel,
                 }, enabled = !submitting)
             }
         }
-        TextField(form.title, stringResource(R.string.workout_name), {
-            edit(form.copy(title = it))
-        }, singleLine = true, enabled = !submitting)
-        KeyValueRow(stringResource(R.string.workout_date), dateLabel(form.date), enabled = !submitting, onClick = { picker = WORKOUT_DATE })
-        if (workout.row.timingNeedsReview) {
-            Text(
-                stringResource(R.string.resumed_on_other_day)
-            )
-        }
-        RecordedTimingFields(form, zone, vm.container.clock.zone, submitting, uses24Hours, ::edit) { endpoint = it }
-        TextField(form.note, stringResource(R.string.workout_note), { edit(form.copy(note = it)) }, enabled = !submitting)
+        WorkoutMetadataFields(form, workout.row, zone, vm.container.clock.zone, submitting, ::edit)
     }
+}
+
+@Composable
+internal fun WorkoutMetadataFields(
+    form: TimingDraft,
+    row: WorkoutEntity,
+    zone: ZoneId,
+    currentZone: ZoneId,
+    submitting: Boolean,
+    edit: (TimingDraft) -> Unit,
+    compactTiming: Boolean = false
+) {
+    val uses24Hours = DateFormat.is24HourFormat(LocalContext.current)
+    var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    var endpoint by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTimes by rememberSaveable { mutableStateOf(!compactTiming) }
+    TextField(form.title, stringResource(R.string.workout_name), { edit(form.copy(title = it)) }, singleLine = true, enabled = !submitting)
+    val date = if (compactTiming) {
+        runCatching {
+            LocalDate.parse(form.date).longDate()
+        }.getOrNull() ?: dateLabel(form.date)
+    } else {
+        dateLabel(form.date)
+    }
+    KeyValueRow(stringResource(R.string.workout_date), date, enabled = !submitting, onClick = { picker = WORKOUT_DATE })
+    if (row.timingNeedsReview) Text(stringResource(R.string.resumed_on_other_day))
+    if (compactTiming) {
+        val times = if (form.unknownTimes) "" else "${timeLabel(form.startTime, uses24Hours)}–${timeLabel(form.endTime, uses24Hours)}"
+        val seconds = if (form.duration == form.originalDurationSeconds?.div(60)?.toString()) {
+            form.originalDurationSeconds
+        } else {
+            parseWholeMinutesToSeconds(form.duration)
+        }
+        val duration = (seconds ?: row.displayedDurationSeconds()?.takeIf { !form.unknownTimes && form.duration.isBlank() })
+            ?.let(::formatDuration) ?: stringResource(R.string.duration_not_recorded)
+        KeyValueRow(
+            stringResource(R.string.workout_time_and_duration),
+            listOf(times, duration).filter(String::isNotEmpty).joinToString(", "),
+            enabled = !submitting,
+            onClick = { showTimes = !showTimes }
+        )
+    }
+    if (showTimes) RecordedTimingFields(form, zone, currentZone, submitting, uses24Hours, edit) { endpoint = it }
+    TextField(form.note, stringResource(R.string.workout_note), { edit(form.copy(note = it)) }, enabled = !submitting)
+
     endpoint?.takeUnless { submitting }?.let { label ->
         TimingEndpointSheet(form, label, uses24Hours, { picker = it }, { endpoint = null })
     }
     picker?.takeUnless { submitting }?.let { field ->
-        TimingPicker(form, field, workout.row.journalDate, zone, ::edit, { picker = null }, { endpoint = null })
+        TimingPicker(form, field, row.journalDate, zone, edit, { picker = null }, { endpoint = null })
     }
 }
 
-internal fun initialTimingDraft(row: WorkoutEntity, data: JournalSnapshot, key: String): TimingDraft {
-    val zone = ZoneId.of(row.zoneId)
-    val start = row.start?.let { Instant.parse(it).atZone(zone) }
-    val end = row.end?.let { Instant.parse(it).atZone(zone) }
-    return data.drafts.find {
-        it.id == key
-    }?.let { runCatching { Json.decodeFromString<TimingDraft>(it.payload) }.getOrNull() }
-        ?: TimingDraft(
-            row.title, row.journalDate, row.note,
-            start?.toLocalDate()?.toString() ?: row.journalDate,
-            start?.toLocalTime()?.workoutTime(uses24Hours = true) ?: "",
-            end?.toLocalDate()?.toString() ?: row.journalDate,
-            end?.toLocalTime()?.workoutTime(uses24Hours = true) ?: "",
-            row.durationSeconds?.div(60)?.toString() ?: "",
-            start == null || end == null,
-            row.revision,
-            start?.toInstant()?.toString(),
-            end?.toInstant()?.toString(),
-            row.durationSeconds
-        )
+internal fun initialTimingDraft(row: WorkoutEntity, data: JournalSnapshot, key: String): TimingDraft = data.drafts.find {
+    it.id == key
+}?.let { runCatching { Json.decodeFromString<TimingDraft>(it.payload) }.getOrNull() }
+    ?: row.timingDraft()
+
+internal fun WorkoutEntity.timingDraft(): TimingDraft {
+    val zone = ZoneId.of(this.zoneId)
+    val start = this.start?.let { Instant.parse(it).atZone(zone) }
+    val end = this.end?.let { Instant.parse(it).atZone(zone) }
+    return TimingDraft(
+        this.title, this.journalDate, this.note,
+        start?.toLocalDate()?.toString() ?: this.journalDate,
+        start?.toLocalTime()?.workoutTime(uses24Hours = true) ?: "",
+        end?.toLocalDate()?.toString() ?: this.journalDate,
+        end?.toLocalTime()?.workoutTime(uses24Hours = true) ?: "",
+        this.durationSeconds?.div(60)?.toString() ?: "",
+        start == null || end == null,
+        this.revision,
+        start?.toInstant()?.toString(),
+        end?.toInstant()?.toString(),
+        this.durationSeconds
+    )
 }
 
 internal fun TimingDraft.toTiming(zone: ZoneId): WorkoutTiming {

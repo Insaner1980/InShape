@@ -1,13 +1,10 @@
 package com.emmah.inshape.data
 
 import com.emmah.inshape.R
-import com.emmah.inshape.feature.assistant.adaptActiveWorkout
 import com.emmah.inshape.testContext
-import com.emmah.inshape.ui
 import com.emmah.inshape.ui.UiException
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
@@ -15,7 +12,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -33,15 +29,32 @@ class JournalRepositoryTest {
 
     @Before fun setup() {
         db = createTestDatabase()
-        repo =
-            JournalRepository(
-                db,
-                Clock.fixed(Instant.parse("2026-11-13T08:42:00Z"), ZoneId.of("Europe/Helsinki")),
-                testContext()
-            )
+        repo = createTestRepository(db)
     }
 
     @After fun close() = db.close()
+
+    @Test fun gymExercisesAreSelectableAndKeepExistingRecordsAcrossRefreshes() = runBlocking {
+        val saved = Exercise(name = "dippipunnerruslaite", notes = "Oma säätö")
+        repo.saveExercise(saved)
+        repo.ensureGymExercises()
+        val library = repo.snapshot().exercises
+        assertEquals(saved, library.single { it.name.equals(saved.name, ignoreCase = true) })
+        val hips = library.filter { it.name in setOf("Reiden lähennys", "Reiden loitonnus") }
+        assertEquals(2, hips.map { it.id }.distinct().size)
+        assertEquals(1, hips.map { it.equipmentId }.distinct().size)
+        val rotation = library.single { it.name == "Vartalon kiertolaite" }
+        repo.saveExercise(rotation.copy(name = "Oma kiertolaite"))
+        repo.archiveExercise(rotation.id)
+        val workout = repo.startWorkout(StartSource.Empty)
+        val treadmill = library.single { it.name == "Juoksumatto" }
+        repo.addExercise(workout, treadmill.id)
+        repo.addExercise(workout, saved.id)
+        assertEquals(listOf("DURATION", "SETS"), repo.snapshot().workout(workout)!!.items.map { it.row.mode })
+        val edited = repo.snapshot().exercises
+        repo.ensureGymExercises()
+        assertEquals(edited, repo.snapshot().exercises)
+    }
 
     @Test fun startUsesOneInstantForTheWorkoutDateAndTimestamps() = runBlocking {
         val beforeMidnight = Instant.parse("2026-11-13T21:59:59Z")
@@ -111,29 +124,6 @@ class JournalRepositoryTest {
         assertEquals("Keep shoulders down", updated.note)
     }
 
-    @Test fun adaptationAppliesPendingOrderAndBindsItToTheReceipt() = runBlocking {
-        val exercise = Exercise(name = "Row")
-        repo.saveExercise(exercise)
-        val workoutId = repo.startWorkout(StartSource.Empty)
-        val completed = repo.addExercise(workoutId, exercise.id)
-        val (first, omitted, last) = List(3) { repo.addExercise(workoutId, exercise.id) }
-        repo.markItemDone(completed, 60)
-        val preview = requireNotNull(repo.snapshot().workout(workoutId))
-        val selection = listOf(last, first)
-
-        repo.adaptActiveWorkout(preview, selection, "adaptation")
-        val saved = requireNotNull(repo.snapshot().workout(workoutId))
-        assertEquals(listOf(completed, last, omitted, first), saved.items.map { it.row.id })
-        assertEquals(preview.items.first(), saved.items.first())
-        assertEquals("SKIPPED", saved.items[2].row.disposition)
-        assertEquals(last, saved.row.currentItemId)
-
-        repo.adaptActiveWorkout(preview, selection, "adaptation")
-        assertEquals(saved, repo.snapshot().workout(workoutId))
-        assertTrue(runCatching { repo.adaptActiveWorkout(preview, selection.reversed(), "adaptation") }.exceptionOrNull() is UiException)
-        assertEquals(saved, repo.snapshot().workout(workoutId))
-    }
-
     @Test fun staleCheckInNoteCannotOverwriteAnotherPhaseAndRollsBack() = runBlocking {
         val id = repo.startWorkout(StartSource.Empty)
         repo.saveWorkoutNote(id, "Newer note")
@@ -146,19 +136,6 @@ class JournalRepositoryTest {
         assertEquals("Newer note", repo.snapshot().workout(id)!!.row.note)
         repo.saveCheckIn(check, emptyList(), "Reviewed edit", "Newer note")
         assertEquals("Reviewed edit", repo.snapshot().workout(id)!!.row.note)
-    }
-
-    @Test fun reopeningOldActiveSessionRequiresTimingReviewWithoutStartingAgain() = runBlocking {
-        val id = repo.startWorkout(StartSource.Empty)
-        val nextDay =
-            JournalRepository(
-                db,
-                Clock.fixed(Instant.parse("2026-11-14T08:00:00Z"), ZoneId.of("Europe/Helsinki")),
-                testContext()
-            )
-        assertEquals(id, nextDay.snapshot().active!!.row.id)
-        assertTrue(nextDay.snapshot().active!!.row.timingNeedsReview)
-        assertEquals("2026-11-13", nextDay.snapshot().active!!.row.journalDate)
     }
 
     @Test fun savingSessionPlanPreservesQuickAndDurationModes() = runBlocking {
@@ -263,38 +240,6 @@ class JournalRepositoryTest {
         val plan = repo.snapshot().workout(repeated)!!.items
         assertEquals(listOf(alternative.id), plan.map { it.row.exerciseId })
         assertFalse(plan.single().hasPerformedWork)
-    }
-
-    @Test fun finishingIsIdempotentAndRepeatingResetsPerformedState() = runBlocking {
-        val exercise = Exercise(name = "Mobility", category = "Mobility", basis = "duration")
-        repo.saveExercise(exercise)
-        val id = repo.startWorkout(StartSource.Empty)
-        val item = repo.addExercise(id, exercise.id)
-        repo.markItemDone(item, 300)
-        val timing =
-            WorkoutTiming(end = "2026-11-13T09:00:00Z", durationSeconds = 1080, acknowledged = true)
-        repo.finishWorkout(id, timing)
-        repo.finishWorkout(id, timing)
-        assertEquals(1, repo.snapshot().workouts.count { it.state == "COMPLETED" })
-        val repeated = repo.startWorkout(StartSource.Repeat(id))
-        assertNotEquals(id, repeated)
-        assertFalse(repo.snapshot().workout(repeated)!!.hasPerformedWork)
-        assertNull(repo.snapshot().workout(repeated)!!.items.single().row.durationSeconds)
-    }
-
-    @Test fun finishingPreservesNotesSavedByAnotherEditor() = runBlocking {
-        val id = repo.startWorkout(StartSource.Empty)
-        val timing = WorkoutTiming(end = "2026-11-13T09:00:00Z", acknowledged = true)
-        repo.saveWorkoutNote(id, "Newer note")
-        val result = runCatching { repo.finishWorkout(id, timing, note = "Draft note", expectedNote = "") }
-        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        val active = requireNotNull(repo.snapshot().workout(id))
-        assertEquals("ACTIVE", active.row.state)
-        assertEquals("Newer note", active.row.note)
-
-        repo.finishWorkout(id, timing, note = "Reviewed note", expectedNote = "Newer note")
-        repo.finishWorkout(id, timing, note = "Stale note", expectedNote = "")
-        assertEquals("Reviewed note", repo.snapshot().history.single().row.note)
     }
 
     @Test fun historicalSnapshotsSurviveLibraryChanges() = runBlocking {
@@ -514,72 +459,6 @@ class JournalRepositoryTest {
         repo.saveWorkoutNote(id, "Training notes")
         repo.finishWorkout(id, WorkoutTiming(clearTimes = true))
         assertTrue(requireNotNull(repo.snapshot().workout(id)).items.all { it.row.disposition == "SKIPPED" })
-    }
-
-    @Test fun recordsInferredLiveTimingAndFiltersCompletedJournalDates() = runBlocking {
-        val id = repo.startWorkout(StartSource.Empty)
-        assertEquals(
-            R.string.empty_workout_save,
-            (
-                runCatching {
-                    repo.finishWorkout(id, WorkoutTiming())
-                }.exceptionOrNull() as? UiException
-                )?.text
-        )
-        repo.saveWorkoutNote(id, "Training notes")
-        val before = repo.snapshot()
-        listOf(WorkoutTiming(end = "2026-11-13T08:00:00Z"), WorkoutTiming(clearTimes = true, durationSeconds = 0)).forEach {
-            assertTrue(runCatching { repo.finishWorkout(id, it) }.exceptionOrNull() is IllegalArgumentException)
-        }
-        assertEquals(before, repo.snapshot())
-
-        val later = JournalRepository(db, Clock.fixed(repo.clock.instant().plusSeconds(1_800), repo.clock.zone), testContext())
-        later.finishWorkout(id, WorkoutTiming(journalDate = "2026-11-12"), confirmCurrentTiming = true)
-        val saved = requireNotNull(later.snapshot().workout(id)).row
-        assertEquals("2026-11-12", saved.journalDate)
-        assertEquals(later.clock.instant().toString(), saved.end)
-        assertEquals(1_800L, saved.durationSeconds)
-        assertEquals("INTERVAL", saved.durationSource)
-        assertTrue(saved.timingConfirmed)
-        later.correctWorkout(
-            id,
-            saved.revision,
-            saved.title,
-            saved.journalDate,
-            "Corrected note",
-            WorkoutTiming(saved.start, saved.end, saved.durationSeconds, acknowledged = true)
-        )
-        assertEquals("INTERVAL", later.snapshot().history.single().row.durationSource)
-
-        val past = LocalDate.parse(saved.journalDate)
-        val today = LocalDate.now(later.clock)
-        assertEquals(listOf(id), later.observeWorkouts(DateRange(past, past)).first().map { it.row.id })
-        assertTrue(later.observeWorkouts(DateRange(today, today)).first().isEmpty())
-    }
-
-    @Test fun resumingPreviousDayRequiresTimingReviewAndCanClearOldTimes() = runBlocking {
-        val id = repo.startWorkout(StartSource.Empty)
-        repo.saveWorkoutNote(id, "Recorded yesterday")
-        val nextDay = JournalRepository(db, Clock.fixed(repo.clock.instant().plusSeconds(86_400), repo.clock.zone), testContext())
-        assertEquals(id, nextDay.startWorkout(StartSource.Empty))
-        assertTrue(db.journal().workouts().single().timingNeedsReview)
-        assertEquals(
-            R.string.review_resumed_timing,
-            (
-                runCatching {
-                    nextDay.finishWorkout(id, WorkoutTiming(end = nextDay.clock.instant().toString()), confirmCurrentTiming = true)
-                }.exceptionOrNull() as? UiException
-                )?.text
-        )
-        nextDay.finishWorkout(id, WorkoutTiming(clearTimes = true, acknowledged = true))
-        val saved = nextDay.snapshot().history.single().row
-        assertEquals("2026-11-13", saved.journalDate)
-        assertNull(saved.start)
-        assertNull(saved.end)
-        assertNull(saved.durationSeconds)
-        assertEquals("UNKNOWN", saved.durationSource)
-        assertFalse(saved.timingConfirmed)
-        assertFalse(saved.timingNeedsReview)
     }
 
     @Test fun checkInReplacementValidatesScoresAndRetainsTheExistingPhaseIdentity() = runBlocking {

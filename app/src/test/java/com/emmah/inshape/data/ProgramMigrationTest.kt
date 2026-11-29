@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.emmah.inshape.demo.DemoFixtures
 import com.emmah.inshape.feature.music.MusicDatabase
 import com.emmah.inshape.feature.music.musicMigration1To2
+import com.emmah.inshape.feature.music.musicMigration2To3
+import com.emmah.inshape.feature.program.ProgramCatalog
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -50,7 +52,13 @@ class ProgramMigrationTest {
             )
         }
         val db = Room.databaseBuilder(context, JournalDatabase::class.java, name)
-            .addMigrations(journalMigration1To2, journalMigration2To3, journalMigration3To4).build()
+            .addMigrations(
+                journalMigration1To2,
+                journalMigration2To3,
+                journalMigration3To4,
+                journalMigration4To5,
+                journalMigration5To6
+            ).build()
         try {
             val dao = db.journal()
             assertEquals("actual-machine", dao.exercises().single().equipmentId)
@@ -88,7 +96,7 @@ class ProgramMigrationTest {
             legacy.execSQL("INSERT INTO ProgramExerciseLink VALUES('machine_chest_press', ?)", arrayOf(custom))
         }
         val db = Room.databaseBuilder(context, JournalDatabase::class.java, name)
-            .addMigrations(journalMigration2To3, journalMigration3To4).build()
+            .addMigrations(journalMigration2To3, journalMigration3To4, journalMigration4To5, journalMigration5To6).build()
         try {
             val dao = db.journal()
             val exercises = dao.exercises()
@@ -106,21 +114,131 @@ class ProgramMigrationTest {
         }
     }
 
+    @Test fun migratesPopulatedVersionFour() = runBlocking {
+        val name = "v4-${newId().take(8)}"
+        val time = "2026-11-20T08:00:00Z"
+        createLegacyDatabase(name, "com.emmah.inshape.data.JournalDatabase", 4) { legacy ->
+            legacy.execSQL(
+                "INSERT INTO Exercise VALUES('exercise','Leg press','','Machine','','Gym',0,0,'','','equipment','','kg','[]','[]','[]')"
+            )
+            listOf("legacy-note", "recorded", "active").forEach { id ->
+                legacy.execSQL(
+                    "INSERT INTO WorkoutEntity(id,title,kind,state,activeKey,journalDate,zoneId,durationSeconds,durationSource," +
+                        "timingNeedsReview,timingConfirmed,note,revision,createdAt,modifiedAt) VALUES(?,'Gym','LIVE',?,?," +
+                        "'2026-11-20','UTC',1800,'MANUAL',0,0,'Original note',1,?,?)",
+                    arrayOf<Any?>(id, if (id == "active") "ACTIVE" else "COMPLETED", 1.takeIf { id == "active" }, time, time)
+                )
+            }
+            listOf("recorded", "active").forEach { id ->
+                legacy.execSQL(
+                    "INSERT INTO SessionItem(id,workoutId,exerciseId,equipmentId,name,equipmentName,category,basis,setup,position," +
+                        "disposition,note,discomfort,mode) " +
+                        "VALUES(?,?,'exercise','equipment','Leg press','','Machine','kg','',0,?,'',0,'SETS')",
+                    arrayOf("$id-item", id, if (id == "active") "PLANNED" else "DONE")
+                )
+                legacy.execSQL(
+                    "INSERT INTO SessionSet(id,itemId,position,suggestedLoad,suggestedReps,rawLoad,rawReps,load,reps,completedAt) " +
+                        "VALUES(?,?,0,'20',12,'20','12',?,?,?)",
+                    arrayOf<Any?>(
+                        "$id-set",
+                        "$id-item",
+                        "20".takeIf { id == "recorded" },
+                        12.takeIf { id == "recorded" },
+                        time.takeIf { id == "recorded" }
+                    )
+                )
+            }
+            val catalog = ProgramCatalog.read(context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { it.readText() })
+            val day = catalog.programs.first().sessions.first()
+            legacy.execSQL(
+                "INSERT INTO ProgramDayOverride VALUES(1,'fixture',?,?)",
+                arrayOf(day.id, Json.encodeToString(day))
+            )
+        }
+        val db = Room.databaseBuilder(
+            context,
+            JournalDatabase::class.java,
+            name
+        ).addMigrations(journalMigration4To5, journalMigration5To6).build()
+        try {
+            val dao = db.journal()
+            val workouts = dao.workouts()
+            assertEquals(false, workouts.first { it.id == "legacy-note" }.timedVisit)
+            assertEquals("Original note", workouts.first { it.id == "legacy-note" }.note)
+            val sets = dao.sets()
+            assertEquals(time, sets.first { it.id == "recorded-set" }.completedAt)
+            val active = sets.first { it.id == "active-set" }
+            assertEquals("20", active.rawLoad)
+            assertEquals(false, active.loadEntered)
+            assertEquals(false, active.repsEntered)
+            assertEquals("fixture", dao.programDayOverrides().single().programId)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun removesAssistantTablesFromVersionFiveAndKeepsWorkouts() = runBlocking {
+        val name = "v5-${newId()}"
+        createLegacyDatabase(name, "com.emmah.inshape.data.JournalDatabase", 5) { legacy ->
+            legacy.execSQL("INSERT INTO AssistantDraft VALUES('workout','draft','Review text',NULL)")
+            legacy.execSQL("INSERT INTO AssistantReceipt VALUES('receipt','digest','workout','[]')")
+            legacy.execSQL("INSERT INTO AssistantMemory VALUES('memory','preference',NULL,'Review note',NULL,NULL,1)")
+            legacy.execSQL(
+                "INSERT INTO WorkoutEntity(id,title,kind,state,journalDate,zoneId,durationSeconds,durationSource," +
+                    "timingNeedsReview,timingConfirmed,note,revision,createdAt,modifiedAt,timedVisit) " +
+                    "VALUES('workout','Gym','LIVE','COMPLETED','2026-11-20','UTC',20,'MANUAL'," +
+                    "0,0,'Saved workout',1,'2026-11-20T08:00:00Z','2026-11-20T08:00:00Z',1)"
+            )
+        }
+        val db = Room.databaseBuilder(context, JournalDatabase::class.java, name).addMigrations(journalMigration5To6).build()
+        try {
+            assertEquals("Saved workout", db.journal().workouts().single().note)
+            assertEquals(true, db.journal().workouts().single().timedVisit)
+            db.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Assistant%'")
+                .use { assertEquals(0, it.count) }
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun opensARealV1MusicCatalogAndKeepsThePlaylistOrder() = runBlocking {
+        verifyMusicMigration(1)
+    }
+
+    @Test fun removesPlaylistDraftMetadataAndKeepsSavedPlaylists() = runBlocking {
+        verifyMusicMigration(2)
+    }
+
+    private suspend fun verifyMusicMigration(version: Int) {
         val name = "music-migration-${newId()}"
-        createLegacyDatabase(name, "com.emmah.inshape.feature.music.MusicDatabase", 1) { legacy ->
+        createLegacyDatabase(name, "com.emmah.inshape.feature.music.MusicDatabase", version) { legacy ->
             legacy.execSQL("INSERT INTO MusicSource VALUES(0, 'content://fixture/music')")
             legacy.execSQL(
-                "INSERT INTO MusicTrack VALUES('track', 'content://fixture/music', 'content://fixture/song', 'Name', 'Artist', 3000, 1)"
+                "INSERT INTO MusicTrack(id,tree,uri,title,artist,durationMs,available) " +
+                    "VALUES('track','content://fixture/music','content://fixture/song','Name','Artist',3000,1)"
             )
             legacy.execSQL("INSERT INTO MusicPlaylist VALUES('playlist', 'Playlist')")
             legacy.execSQL("INSERT INTO MusicMembership VALUES('playlist', 'track', 0)")
+            if (version == 2) {
+                legacy.execSQL("UPDATE MusicTrack SET energy='calm' WHERE id='track'")
+                legacy.execSQL("INSERT INTO PlaylistReceipt VALUES('receipt','digest','playlist')")
+                legacy.execSQL("INSERT INTO ListeningEvent VALUES('event','track','workout','2026-11-20T08:00:00Z',10000)")
+            }
         }
-        val db = Room.databaseBuilder(context, MusicDatabase::class.java, name).addMigrations(musicMigration1To2).build()
+        val db = Room.databaseBuilder(
+            context,
+            MusicDatabase::class.java,
+            name
+        ).addMigrations(musicMigration1To2, musicMigration2To3).build()
         try {
             assertEquals(listOf("track"), db.playlists().trackIds("playlist"))
             assertEquals(3000L, db.music().tracks().single().durationMs)
-            assertNull(db.music().tracks().single().energy)
+            assertEquals("calm".takeIf { version == 2 }, db.music().tracks().single().energy)
+            db.openHelper.readableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('PlaylistReceipt', 'ListeningEvent')"
+            ).use { assertEquals(0, it.count) }
         } finally {
             db.close()
             context.deleteDatabase(name)

@@ -2,22 +2,31 @@ package com.emmah.inshape.feature.library
 
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
+import com.emmah.inshape.testContext
 import com.emmah.inshape.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class EquipmentArtworkTest {
+    @Test fun machineNamesFindExistingProgramExercisesWithNoEquipmentLabel() {
+        val context = testContext()
+        assertTrue(Exercise(name = "Alataljasoutu").matchesExerciseSearch(context, "alataljalaite"))
+        assertTrue(Exercise(name = "Pystypunnerrus laitteessa").matchesExerciseSearch(context, "pystypunnerruslaite"))
+    }
+
     @Test fun catalogReachesEveryIllustration() {
         val aliases = mapOf(
             "Lat pulldown" to R.drawable.art_exercises_lat_pulldown,
-            "Seated row" to R.drawable.art_exercises_seated_row,
+            "Seated row" to R.drawable.art_exercises_machine_row,
+            "Low cable row" to R.drawable.art_exercises_seated_row,
             "Chest press" to R.drawable.art_exercises_chest_press,
-            "Seated leg curl" to R.drawable.art_exercises_leg_curl,
-            "45 degree leg press" to R.drawable.art_exercises_leg_press,
+            "Seated leg curl" to R.drawable.art_exercises_leg_extension_curl,
+            "Jalkaprässi" to R.drawable.art_exercises_leg_press,
             "Upright bike" to R.drawable.art_exercises_stationary_bike,
             "Assisted pull-up machine" to R.drawable.art_exercises_assisted_pull_up,
             "Shoulder press machine" to R.drawable.art_exercises_shoulder_press,
@@ -29,9 +38,9 @@ class EquipmentArtworkTest {
             "Biceps curl machine" to R.drawable.art_exercises_biceps_curl,
             "Seated dip machine" to R.drawable.art_exercises_triceps_press,
             "Pullover machine" to R.drawable.art_exercises_lat_pullover,
-            "Leg extension" to R.drawable.art_exercises_leg_extension,
+            "Leg extension" to R.drawable.art_exercises_leg_extension_curl,
             "Prone leg curl" to R.drawable.art_exercises_prone_leg_curl,
-            "Horizontal leg press" to R.drawable.art_exercises_horizontal_leg_press,
+            "Horizontal leg press" to R.drawable.art_exercises_leg_press,
             "Hack squat" to R.drawable.art_exercises_hack_squat,
             "Belt squat" to R.drawable.art_exercises_belt_squat,
             "Hip thrust machine" to R.drawable.art_exercises_hip_thrust,
@@ -58,7 +67,7 @@ class EquipmentArtworkTest {
             "Hip flexor stretch" to R.drawable.art_exercises_stretch_mat,
             "Dumbbell and resistance band" to R.drawable.art_exercises_exercise_equipment
         )
-        assertEquals(44, aliases.values.toSet().size)
+        assertEquals(43, aliases.values.toSet().size)
         aliases.forEach { (alias, id) -> assertEquals(alias, id, equipmentArtwork("", alias)?.drawable) }
     }
 
@@ -66,10 +75,10 @@ class EquipmentArtworkTest {
         val cases = mapOf(
             "Warm-up bike" to R.drawable.art_exercises_stationary_bike,
             "Leg press" to R.drawable.art_exercises_leg_press,
-            "Seated row" to R.drawable.art_exercises_seated_row,
+            "Seated row" to R.drawable.art_exercises_machine_row,
             "Chest press" to R.drawable.art_exercises_chest_press,
             "Lat pulldown" to R.drawable.art_exercises_lat_pulldown,
-            "Leg curl" to R.drawable.art_exercises_leg_curl,
+            "Leg curl" to R.drawable.art_exercises_leg_extension_curl,
             "Hip flexor stretch" to R.drawable.art_exercises_stretch_mat,
             "Shoulder mobility" to R.drawable.art_exercises_shoulder_mobility,
             "Assisted pull-up machine" to R.drawable.art_exercises_assisted_pull_up,
@@ -84,6 +93,26 @@ class EquipmentArtworkTest {
         )
         finnish.zip(cases.values).forEach { (text, drawable) ->
             assertEquals(drawable, equipmentArtwork("", ui(text))?.drawable)
+        }
+    }
+
+    @Test fun gymPhotosMatchTheFinnishEquipmentAndExerciseNames() {
+        val names = mapOf(
+            "Juoksumatto" to R.drawable.art_exercises_treadmill,
+            "Pystypunnerruslaite" to R.drawable.art_exercises_shoulder_press,
+            "Dippipunnerruslaite" to R.drawable.art_exercises_triceps_press,
+            "Alataljalaite" to R.drawable.art_exercises_seated_row,
+            "Polven ojennus istuen" to R.drawable.art_exercises_leg_extension_curl,
+            "Polven koukistus istuen" to R.drawable.art_exercises_leg_extension_curl,
+            "Reiden-lähennys-loitonnus" to R.drawable.art_exercises_hip_abduction_adduction,
+            "Reiden lähennys ja loitonnus" to R.drawable.art_exercises_hip_abduction_adduction,
+            "Reiden lähennys" to R.drawable.art_exercises_hip_abduction_adduction,
+            "Reiden loitonnus" to R.drawable.art_exercises_hip_abduction_adduction,
+            "Vartalon-kiertolaite" to R.drawable.art_exercises_torso_rotation
+        )
+        names.forEach { (name, drawable) ->
+            assertEquals(name, drawable, equipmentArtwork(name, "")?.drawable)
+            assertEquals(name, drawable, equipmentArtwork("", name)?.drawable)
         }
     }
 
@@ -105,9 +134,9 @@ class EquipmentArtworkTest {
     }
 
     @Test fun equipmentNamePrecedesExerciseAndMatchingUsesWholeNormalizedNames() {
-        assertEquals(R.drawable.art_exercises_horizontal_leg_press, equipmentArtwork("HORIZONTAL_leg--press", "Leg press")?.drawable)
+        assertEquals(R.drawable.art_exercises_leg_press, equipmentArtwork("HORIZONTAL_leg--press", "Leg extension")?.drawable)
         assertEquals(R.drawable.art_exercises_lat_pulldown, equipmentArtwork("  YLA\u0308TALJA ", "")?.drawable)
-        assertEquals(R.drawable.art_exercises_leg_curl, equipmentArtwork("unknown", "Leg curl")?.drawable)
+        assertEquals(R.drawable.art_exercises_leg_extension_curl, equipmentArtwork("unknown", "Leg curl")?.drawable)
         assertEquals(R.drawable.art_exercises_band_pulldown, equipmentArtwork("", "Band pulldown, home")?.drawable)
         assertEquals(R.drawable.art_exercises_stationary_bike, equipmentArtwork("", "Warm-up bike")?.drawable)
         listOf("Bike", "Barbell bench press", "Cable crunch", "Machine", "press", "row").forEach {

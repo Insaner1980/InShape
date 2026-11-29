@@ -31,6 +31,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,7 +51,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
@@ -64,6 +64,7 @@ import com.emmah.inshape.data.RoutineItem
 import com.emmah.inshape.data.SetTarget
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.data.parseWholeMinutesToSeconds
+import com.emmah.inshape.data.recordingMode
 import com.emmah.inshape.data.validatedSetValues
 import com.emmah.inshape.feature.library.groupTypeLabel
 import com.emmah.inshape.feature.workout.setSummary
@@ -74,6 +75,7 @@ import com.emmah.inshape.ui.components.ArtworkHeader
 import com.emmah.inshape.ui.components.ButtonSize
 import com.emmah.inshape.ui.components.ConfirmDialog
 import com.emmah.inshape.ui.components.DialogAction
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.EditorSheet
 import com.emmah.inshape.ui.components.HeaderIconButton
 import com.emmah.inshape.ui.components.ListCard
@@ -97,6 +99,7 @@ import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.finnishLocale
 import com.emmah.inshape.ui.theme.formatDuration
+import com.emmah.inshape.ui.uiMessage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -231,21 +234,28 @@ fun RoutineEditor(
             )
         }
     }
-    var draft by remember(id) {
-        val initial =
-            data.drafts.find { it.id == "routine:$id" }
-                ?.let { runCatching { Json.decodeFromString<RoutineDraft>(it.payload) }.getOrNull() }
-                ?.let { restored ->
-                    restored.copy(
-                        items = restored.items.map { item ->
-                            item.restoreDuration(data.routineItems.find { it.routineId == id && it.id == item.id }?.durationSeconds)
-                        }
-                    )
-                }
-                ?: saved
-                ?: RoutineDraft()
-        mutableStateOf(initial.withContiguousGroups())
+    val savedDraft = remember(id, data.drafts, data.routineItems) {
+        data.drafts.find { it.id == key }
+            ?.let { runCatching { Json.decodeFromString<RoutineDraft>(it.payload) }.getOrNull() }
+            ?.let { restored ->
+                restored.copy(
+                    items = restored.items.map { item ->
+                        item.restoreDuration(data.routineItems.find { it.routineId == id && it.id == item.id }?.durationSeconds)
+                    }
+                )
+            }
     }
+    val empty = remember(id) { RoutineDraft() }
+    var localDraft by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val draft = remember(localDraft, savedDraft, saved, empty) {
+        (localDraft?.let { Json.decodeFromString<RoutineDraft>(it) } ?: savedDraft ?: saved ?: empty).withContiguousGroups()
+    }
+    val validation = remember(draft) { runCatching { draft.toRoutine() } }
+    val savedModels = remember(saved) { saved?.let { runCatching { it.toRoutine() }.getOrNull() } }
+    var editRevision by remember(id) { mutableIntStateOf(0) }
+    var savedRevision by remember(id) { mutableIntStateOf(0) }
+    val savedCurrentDraft = !creating && validation.getOrNull() != null && validation.getOrNull() == savedModels &&
+        savedDraft == null && editRevision == savedRevision
     var picker by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var details by rememberSaveable(id) { mutableStateOf(id == "new") }
@@ -254,11 +264,18 @@ fun RoutineEditor(
     var movement by remember { mutableStateOf("") }
     fun edit(value: RoutineDraft) {
         if (creatingRoutine) return
-        draft = value
-        vm.saveDraft(key, "routine", Json.encodeToString(value))
+        val encoded = Json.encodeToString(value)
+        localDraft = encoded
+        val revision = ++editRevision
+        vm.saveDraft(key, "routine", encoded)
         if (!creating) {
             val models = runCatching { value.toRoutine() }.getOrNull()
-            if (models != null) vm.write { saveRoutine(models.first, models.second, draftId = key) }
+            if (models != null) {
+                vm.write {
+                    saveRoutine(models.first, models.second, draftId = key)
+                    savedRevision = revision
+                }
+            }
         }
     }
     fun updateItem(index: Int, item: RoutineItemDraft) = edit(
@@ -293,17 +310,9 @@ fun RoutineEditor(
             return
         }
         val toSave = draft
-        if (creating) {
-            vm.submit(key, origin) {
-                val (routine, items) = toSave.toRoutine()
-                saveRoutine(routine, items, draftId = key)
-            }
-        } else {
-            vm.write {
-                val (routine, items) = toSave.toRoutine()
-                saveRoutine(routine, items, draftId = key)
-                onStart(routine.id)
-            }
+        vm.submit(key, origin) {
+            val (routine, items) = toSave.toRoutine()
+            saveRoutine(routine, items, draftId = key)
         }
     }
     Page(
@@ -337,17 +346,32 @@ fun RoutineEditor(
             }
         },
         bottomBar = {
-            PrimaryButton(
-                if (creating) stringResource(R.string.create_routine) else stringResource(R.string.start_workout),
-                ::confirmRoutine,
-                Modifier.fillMaxWidth(),
-                size = ButtonSize.Large,
-                enabled = draft.items.isNotEmpty() && (!creating || draft.title.isNotBlank()) && !creatingRoutine
-            )
+            if (creating) {
+                PrimaryButton(
+                    stringResource(R.string.create_routine),
+                    ::confirmRoutine,
+                    Modifier.fillMaxWidth(),
+                    size = ButtonSize.Large,
+                    enabled = draft.items.isNotEmpty() && draft.title.isNotBlank() && !creatingRoutine
+                )
+            } else {
+                PrimaryButton(stringResource(R.string.done), onClose, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+            }
         }
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
-            if (!creating) Text(draft.title, style = MaterialTheme.typography.headlineLarge)
+            if (!creating) {
+                DisplayHeading(draft.title)
+                if (savedCurrentDraft) Text(stringResource(R.string.routine_saved), style = MaterialTheme.typography.bodyMedium)
+                validation.exceptionOrNull()?.let {
+                    Text(it.uiMessage(LocalContext.current, R.string.save_failed), color = MaterialTheme.colorScheme.error)
+                }
+                OutlineButton(
+                    stringResource(R.string.start_routine),
+                    { onStart(id) },
+                    enabled = savedCurrentDraft && draft.items.isNotEmpty()
+                )
+            }
             val artwork = remember(draft.items, draft.duration, data.exercises) {
                 val exercises = data.exercises.associateBy { it.id }
                 routineArtwork(draft.items.map { exercises[it.exerciseId] }, draft.duration.toIntOrNull())
@@ -365,26 +389,20 @@ fun RoutineEditor(
                         Text(
                             exerciseCountLabel(draft.items.size),
                             style = MaterialTheme.typography.titleMedium,
-                            color = InShapeTheme.colors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = InShapeTheme.colors.text
                         )
                         estimatedDurationLabel(draft.duration.toIntOrNull())?.let { duration ->
                             Text(
                                 duration.replaceFirstChar { it.titlecase(finnishLocale) },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = InShapeTheme.colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = InShapeTheme.colors.textSecondary
                             )
                         }
                         if (draft.description.isNotBlank()) {
                             Text(
                                 draft.description,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = InShapeTheme.colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = InShapeTheme.colors.textSecondary
                             )
                         }
                     }
@@ -453,12 +471,8 @@ fun RoutineEditor(
     if (picker) {
         ModalBottomSheet(onDismissRequest = { picker = false }) {
             ExercisePicker(data, vm.container.photos, { exerciseId ->
-                edit(
-                    draft.copy(
-                        items =
-                            draft.items + RoutineItemDraft(exerciseId = exerciseId)
-                    )
-                )
+                val exercise = data.exercises.first { it.id == exerciseId }
+                edit(draft.copy(items = draft.items + RoutineItemDraft(exerciseId = exerciseId, mode = exercise.recordingMode)))
                 picker = false
             }, {
                 picker =

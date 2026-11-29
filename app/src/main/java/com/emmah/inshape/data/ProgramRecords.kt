@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.emmah.inshape.R
 import com.emmah.inshape.feature.program.MAX_PROGRAM_SETS
+import com.emmah.inshape.feature.program.ProgramAlternative
 import com.emmah.inshape.feature.program.ProgramDay
 import com.emmah.inshape.feature.program.ProgramReps
 import com.emmah.inshape.feature.program.ProgramSlot
@@ -37,6 +38,7 @@ private val programKey = Regex("[a-zA-Z0-9_-]{1,128}")
 internal fun ProgramDayOverride.validate(exerciseIds: Set<String>) {
     require(catalogVersion > 0 && programId.matches(programKey) && dayId.matches(programKey))
     require(day.id == dayId && day.name.isNotBlank() && day.exercises.isNotEmpty())
+    require(day.shortSets in 1..2)
     val slots = day.exercises.map { it.exerciseId }.toSet()
     require(slots.size == day.exercises.size)
     require(day.miniExerciseIds.isNotEmpty() && day.miniExerciseIds.all { it in slots })
@@ -45,18 +47,23 @@ internal fun ProgramDayOverride.validate(exerciseIds: Set<String>) {
 }
 
 internal fun ProgramSlot.validate(exerciseIds: Set<String>) {
-    fun validTarget(reps: ProgramReps) = reps.min > 0 && reps.max >= reps.min
-
     require(
         validProgramExerciseId(exerciseId, exerciseIds) && name.isNotBlank() &&
             sets in 1..MAX_PROGRAM_SETS && restSeconds > 0 && validTarget(target)
     )
+    require(preparedLoad == null || parseDecimalInput(preparedLoad) is NumericInputResult.Valid)
+    require(preparedReps == null || preparedReps > 0)
+    require(preferredExerciseId == null || preferredExerciseId in exerciseIds)
     require(alternatives.distinctBy { it.exerciseId }.size == alternatives.size)
-    alternatives.forEach {
-        require(validProgramExerciseId(it.exerciseId, exerciseIds) && it.exerciseId != exerciseId && it.name.isNotBlank())
-        require((it.sets == null || it.sets in 1..MAX_PROGRAM_SETS) && (it.target == null || validTarget(it.target)))
-    }
+    alternatives.forEach { it.validate(exerciseId, exerciseIds) }
 }
+
+private fun ProgramAlternative.validate(slotId: String, exerciseIds: Set<String>) {
+    require(validProgramExerciseId(exerciseId, exerciseIds) && exerciseId != slotId && name.isNotBlank())
+    require((sets == null || sets in 1..MAX_PROGRAM_SETS) && (target == null || validTarget(target)))
+}
+
+private fun validTarget(reps: ProgramReps) = reps.min > 0 && reps.max >= reps.min
 
 private fun validProgramExerciseId(id: String, exerciseIds: Set<String>): Boolean =
     id.matches(programKey) && (!id.startsWith("local_") || id.removePrefix("local_") in exerciseIds)

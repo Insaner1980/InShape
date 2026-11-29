@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Refresh
@@ -60,8 +59,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,6 +67,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmah.inshape.R
 import com.emmah.inshape.ui.components.AppMenu
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.EmptyState
 import com.emmah.inshape.ui.components.HeaderIconButton
 import com.emmah.inshape.ui.components.MenuAction
@@ -81,6 +79,8 @@ import com.emmah.inshape.ui.components.SearchField
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
+import com.emmah.inshape.ui.theme.finnishLocale
 import com.emmah.inshape.ui.theme.formatElapsed
 import com.emmah.inshape.ui.theme.hasArtworkColumns
 
@@ -90,9 +90,7 @@ internal fun MusicHome(
     playback: MusicPlayback,
     onPlaylist: (String) -> Unit,
     onBack: () -> Unit,
-    fixture: MusicCatalog? = null,
-    onPlaylistAssistant: (() -> Unit)? = null,
-    onEnergy: ((String) -> Unit)? = null
+    fixture: MusicCatalog? = null
 ) {
     val observedCatalog by store.catalog.collectAsStateWithLifecycle()
     val catalog = fixture ?: observedCatalog
@@ -103,7 +101,7 @@ internal fun MusicHome(
     var search by rememberSaveable { mutableStateOf("") }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var firstSong by rememberSaveable { mutableStateOf<String?>(null) }
-    var folderMenu by rememberSaveable { mutableStateOf(false) }
+    var optionsMenu by rememberSaveable { mutableStateOf(false) }
     var addSong by rememberSaveable { mutableStateOf<String?>(null) }
     val playlistScroll = rememberLazyListState()
     val songScroll = rememberLazyListState()
@@ -131,29 +129,12 @@ internal fun MusicHome(
         editor = "new"
         firstSong = null
     }
-    var addMenu by remember { mutableStateOf(false) }
     MusicColumn {
-        PushedHeader(onBack, title = stringResource(R.string.music)) {
-            Box {
-                HeaderIconButton(Icons.Filled.Add, stringResource(R.string.new_playlist), {
-                    if (selected == 0) addMenu = true else newPlaylist()
-                })
-                AppMenu(addMenu, { addMenu = false }) {
-                    MenuAction(stringResource(R.string.new_playlist), Icons.Filled.Add, {
-                        addMenu = false
-                        newPlaylist()
-                    })
-                    if (onPlaylistAssistant != null && catalog.songs.isNotEmpty()) {
-                        MenuAction(stringResource(R.string.playlist_with_assistant), Icons.Outlined.AutoAwesome, {
-                            addMenu = false
-                            onPlaylistAssistant()
-                        })
-                    }
-                }
-            }
-            MusicFolderActions(
-                folderMenu,
-                { folderMenu = it },
+        PushedHeader(onBack, title = stringResource(R.string.music), displayTitle = true) {
+            HeaderIconButton(Icons.Filled.Add, stringResource(R.string.new_playlist), ::newPlaylist)
+            MusicHomeActions(
+                optionsMenu,
+                { optionsMenu = it },
                 canChoose = !scanning,
                 canRefresh = hasFolder && !scanning && !catalog.accessLost,
                 onChoose = ::chooseFolder,
@@ -166,7 +147,15 @@ internal fun MusicHome(
         ) {
             item(key = "music-header") {
                 ScreenTabs(listOf(stringResource(R.string.playlists), stringResource(R.string.songs)), selected, { selected = it })
-                MusicScanningStatus(scanning, store::cancelScan)
+                if (scanning) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Dimens.itemGap))
+                    Text(stringResource(R.string.scanning_music), Modifier.padding(top = Dimens.innerSmall))
+                    com.emmah.inshape.ui.components.TextAction(
+                        stringResource(R.string.cancel_scan),
+                        store::cancelScan,
+                        icon = Icons.Outlined.Close
+                    )
+                }
                 MusicStatus(message)
                 MusicStatus(playing.error)
                 if (selected == 1 && !needsFolder) {
@@ -200,7 +189,7 @@ internal fun MusicHome(
                     }) {
                         SongMenu(song, {
                             playback.playAfterCurrent(song)
-                        }, { addSong = song.id }, onEnergy?.let { choose -> { choose(song.id) } })
+                        }, { addSong = song.id })
                     }
                     MusicDivider()
                 }
@@ -223,15 +212,7 @@ internal fun MusicHome(
 }
 
 @Composable
-private fun MusicScanningStatus(scanning: Boolean, onCancel: () -> Unit) {
-    if (!scanning) return
-    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Dimens.itemGap))
-    Text(stringResource(R.string.scanning_music), Modifier.padding(top = Dimens.innerSmall))
-    com.emmah.inshape.ui.components.TextAction(stringResource(R.string.cancel_scan), onCancel, icon = Icons.Outlined.Close)
-}
-
-@Composable
-private fun MusicFolderActions(
+private fun MusicHomeActions(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     canChoose: Boolean,
@@ -311,14 +292,7 @@ private fun PlaylistRow(playlist: SavedPlaylist, open: () -> Unit, play: () -> U
 }
 
 @Composable
-internal fun PlaylistDetail(
-    id: String,
-    store: MusicStore,
-    playback: MusicPlayback,
-    onBack: () -> Unit,
-    fixture: MusicCatalog? = null,
-    onAssistant: (() -> Unit)? = null
-) {
+internal fun PlaylistDetail(id: String, store: MusicStore, playback: MusicPlayback, onBack: () -> Unit, fixture: MusicCatalog? = null) {
     val observedCatalog by store.catalog.collectAsStateWithLifecycle()
     val catalog = fixture ?: observedCatalog
     val playlist = catalog.playlists.find { it.id == id }
@@ -326,7 +300,7 @@ internal fun PlaylistDetail(
     var edit by rememberSaveable(id) { mutableStateOf<String?>(null) }
     MusicColumn {
         PushedHeader(onBack) {
-            if (playlist != null) PlaylistMenu(onAssistant) { edit = it }
+            if (playlist != null) PlaylistMenu { edit = it }
         }
         if (playlist == null) return@MusicColumn
         val canPlay = playlist.tracks.any { it.available }
@@ -393,11 +367,11 @@ private fun PlaylistHeader(playlist: SavedPlaylist) {
         val protectedWidth = maxWidth * .44f
         val textWidth = protectedWidth - Dimens.inner
         val density = LocalDensity.current
-        val headline = MaterialTheme.typography.titleLarge
+        val headline = InShapeType.pageHeading
         val showPanorama = wide != null && regular && LocalLayoutDirection.current == LayoutDirection.Ltr &&
             with(density) {
                 !measurer.measure(
-                    playlist.name,
+                    playlist.name.uppercase(finnishLocale),
                     headline,
                     maxLines = 3,
                     constraints = Constraints(
@@ -446,7 +420,7 @@ private fun PlaylistTitle(
     countColor: Color = InShapeTheme.colors.textSecondary
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)) {
-        Text(playlist.name, Modifier.semantics { heading() }, color = titleColor, style = MaterialTheme.typography.titleLarge)
+        DisplayHeading(playlist.name, color = titleColor)
         SongCount(playlist.tracks.size, countColor)
     }
 }
@@ -461,7 +435,7 @@ private fun SongCount(count: Int, color: Color = InShapeTheme.colors.textSeconda
 }
 
 @Composable
-private fun PlaylistMenu(onAssistant: (() -> Unit)?, onAction: (String) -> Unit) {
+private fun PlaylistMenu(onAction: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         HeaderIconButton(Icons.Filled.MoreVert, stringResource(R.string.playlist_options), { open = true })
@@ -474,12 +448,6 @@ private fun PlaylistMenu(onAssistant: (() -> Unit)?, onAction: (String) -> Unit)
                 open = false
                 onAction("edit")
             })
-            if (onAssistant != null) {
-                MenuAction(stringResource(R.string.edit_with_playlist_assistant), Icons.Outlined.AutoAwesome, {
-                    open = false
-                    onAssistant()
-                })
-            }
             MenuAction(stringResource(R.string.rename), Icons.Filled.Edit, {
                 open = false
                 onAction("rename")
@@ -493,7 +461,7 @@ private fun PlaylistMenu(onAssistant: (() -> Unit)?, onAction: (String) -> Unit)
 }
 
 @Composable
-private fun SongMenu(song: MusicTrack, next: () -> Unit, add: () -> Unit, onEnergy: (() -> Unit)? = null) {
+private fun SongMenu(song: MusicTrack, next: () -> Unit, add: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({
@@ -510,12 +478,6 @@ private fun SongMenu(song: MusicTrack, next: () -> Unit, add: () -> Unit, onEner
                 open = false
                 add()
             })
-            if (onEnergy != null) {
-                MenuAction(stringResource(R.string.set_energy_label), Icons.AutoMirrored.Filled.QueueMusic, {
-                    open = false
-                    onEnergy()
-                })
-            }
         }
     }
 }
@@ -549,9 +511,7 @@ internal fun TrackLabels(track: MusicTrack, modifier: Modifier = Modifier, arran
         Text(
             listOfNotNull(artist, track.durationMs?.let(::songTime)).joinToString(", "),
             style = MaterialTheme.typography.bodyMedium,
-            color = InShapeTheme.colors.textSecondary,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            color = InShapeTheme.colors.textSecondary
         )
     }
 }

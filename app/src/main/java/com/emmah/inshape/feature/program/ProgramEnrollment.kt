@@ -28,6 +28,8 @@ data class ProgramVisit(
     }
 }
 
+internal val ProgramSlot.defaultBasis: String get() = if (equipment in setOf("kehonpaino", "matto")) "bodyweight" else "kg"
+
 internal fun newProgramExercise(slot: ProgramSlot) = Exercise(
     name = slot.name,
     category = when (slot.equipment) {
@@ -36,7 +38,7 @@ internal fun newProgramExercise(slot: ProgramSlot) = Exercise(
         "kehonpaino", "matto" -> "Bodyweight"
         else -> "Free weights"
     },
-    basis = if (slot.equipment in setOf("kehonpaino", "matto")) "bodyweight" else "kg",
+    basis = slot.defaultBasis,
     instructions = slot.instruction
 )
 

@@ -238,6 +238,26 @@ class BackupRestoreTest {
         }
     }
 
+    @Test fun checkInTimestampsMustFitAndroidMillisecondDates() {
+        val (data, photo) = fixture()
+        val checkIn = data.checkIns.single()
+        val earliest = Instant.ofEpochMilli(Long.MIN_VALUE)
+        val latest = Instant.ofEpochMilli(Long.MAX_VALUE)
+        listOf(earliest to earliest.minusMillis(1), latest to latest.plusMillis(1)).forEach { (supported, unsupported) ->
+            val valid = checkIn.copy(observedAt = supported.toString())
+            val staged = readArchive(
+                ByteArrayInputStream(archive(data.copy(checkIns = listOf(valid)), photo)),
+                temporary.newFolder()
+            )
+            assertEquals(valid, staged.data.checkIns.single())
+
+            val invalid = checkIn.copy(observedAt = unsupported.toString())
+            assertThrows(ArithmeticException::class.java) {
+                archive(data.copy(checkIns = listOf(invalid)), photo)
+            }
+        }
+    }
+
     @Test fun damagedMissingAndUndeclaredEntriesAreRejected() {
         val (data, photo) = fixture()
         val original = archive(data, photo)

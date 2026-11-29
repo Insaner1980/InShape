@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +27,7 @@ import com.emmah.inshape.data.CheckIn
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.ui.components.ButtonSize
 import com.emmah.inshape.ui.components.DisclosureRow
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.GroupLabel
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
@@ -137,13 +137,12 @@ fun CheckInScreen(
             )
         },
         topBar = {
-            PushedHeader(onBack = onSave, trailingText = true, titleContent = {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-            }) {
+            PushedHeader(onBack = onSave, trailingText = true) {
                 TextAction(stringResource(R.string.skip), onSave, icon = Icons.AutoMirrored.Outlined.ArrowForward)
             }
         }
     ) {
+        DisplayHeading(title)
         if (phase == "AFTER") {
             EffortChoices(form.checkIn.effort) { edit(form.copy(checkIn = form.checkIn.copy(effort = it))) }
         }

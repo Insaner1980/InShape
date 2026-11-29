@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -13,11 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -36,14 +35,17 @@ import com.emmah.inshape.data.WorkoutItem
 import com.emmah.inshape.data.weekStart
 import com.emmah.inshape.feature.checkin.bodyRegionLabel
 import com.emmah.inshape.feature.checkin.bodyRegions
+import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.ArtworkHeader
 import com.emmah.inshape.ui.components.DisclosureRow
+import com.emmah.inshape.ui.components.DisplayValue
 import com.emmah.inshape.ui.components.EmptyState
+import com.emmah.inshape.ui.components.GroupedPanel
+import com.emmah.inshape.ui.components.KeyValueRow
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.Pill
-import com.emmah.inshape.ui.components.PillTone
 import com.emmah.inshape.ui.components.ResponsiveRow
 import com.emmah.inshape.ui.components.SectionHeader
 import com.emmah.inshape.ui.components.SegmentedControl
@@ -53,6 +55,7 @@ import com.emmah.inshape.ui.theme.ArtworkWash
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.axisDate
 import com.emmah.inshape.ui.theme.finnishLocale
 import com.emmah.inshape.ui.theme.formatDuration
@@ -73,36 +76,34 @@ fun ProgressScreen(
 ) {
     val history = data.history
     var period by rememberSaveable { mutableIntStateOf(1) }
-    val earliest =
-        history.filter {
-            it.qualifiesForAttendance
-        }.minOfOrNull { LocalDate.parse(it.row.journalDate) }?.coerceAtMost(today)
-            ?: today
+    val earliest = history.asSequence().filter { it.qualifiesForAttendance }
+        .minOfOrNull { LocalDate.parse(it.row.journalDate) } ?: today
+    val firstWeek = weekStart(minOf(earliest, today))
     val range = DateRange(
         if (period == 2) {
-            earliest
+            firstWeek
         } else {
-            weekStart(today).minusWeeks(if (period == 0) 3 else 11)
+            maxOf(firstWeek, weekStart(today).minusWeeks(if (period == 0) 3 else 11))
         },
         today
     )
-    Page(modifier) {
-        header()
+    Page(modifier, topBar = header) {
         val periods = listOf(stringResource(R.string.weeks_4), stringResource(R.string.weeks_12), stringResource(R.string.all))
         SegmentedControl(periods, period, { period = it })
-        ProgressAttendance(history, range, today, data.preferences.weeklyGoal)
+        ProgressAttendance(history, range, today, data.preferences.weeklyGoal, period)
         ProgressExercises(data.exercises, history, range, initialExerciseId)
         ProgressBodyObservations(data.observations, history, range)
     }
 }
 
 @Composable
-private fun ProgressAttendance(history: List<Workout>, range: DateRange, today: LocalDate, weeklyGoal: Int?) {
+private fun ProgressAttendance(history: List<Workout>, range: DateRange, today: LocalDate, weeklyGoal: Int?, period: Int) {
     val colors = InShapeTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
-        val weeks = weeklyAttendance(history, range)
+        val dates = history.filter { it.qualifiesForAttendance && it.row.journalDate in range }
+            .map { LocalDate.parse(it.row.journalDate) }
         SectionHeader(stringResource(R.string.workouts_per_week))
-        if (history.none { it.qualifiesForAttendance && it.row.journalDate in range }) {
+        if (dates.isEmpty()) {
             ArtworkHeader(
                 R.drawable.art_history_empty_training_log,
                 Dimens.progressEmptyArtworkWidth,
@@ -112,19 +113,24 @@ private fun ProgressAttendance(history: List<Workout>, range: DateRange, today: 
                 Text(stringResource(R.string.no_workouts_period), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }
         } else {
-            ArtworkHeader(
-                R.drawable.art_history_stacked_plates,
-                Dimens.progressAttendanceArtworkWidth,
-                Dimens.progressAttendanceArtworkHeight,
+            val weeks = weeklyAttendance(history, range)
+            Column(
                 Modifier.clip(InShapeShapes.card).background(ArtworkWash.Equipment.brush()).padding(Dimens.inner),
-                cropEnd = true
+                verticalArrangement = Arrangement.spacedBy(Dimens.inner)
             ) {
-                Column {
-                    Text(
-                        String.format(finnishLocale, "%.1f", averageWeeklyAttendance(history, range, today)),
-                        style = MaterialTheme.typography.displaySmall
-                    )
-                    Text(stringResource(R.string.on_average), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                ArtworkHeader(
+                    R.drawable.art_history_stacked_plates,
+                    Dimens.progressAttendanceArtworkWidth,
+                    Dimens.progressAttendanceArtworkHeight,
+                    cropEnd = true
+                ) {
+                    Column {
+                        Text(pluralStringResource(R.plurals.workout_count, dates.size, dates.size), style = InShapeType.summaryValue)
+                        Text(stringResource(R.string.in_selected_period), style = InShapeType.nav, color = colors.textSecondary)
+                    }
+                }
+                key(period, range) {
+                    AttendanceChart(weeks, dates, weeklyGoal)
                 }
             }
             if (weeks.first().week > range.start) {
@@ -134,7 +140,24 @@ private fun ProgressAttendance(history: List<Workout>, range: DateRange, today: 
                     color = colors.textSecondary
                 )
             }
-            AttendanceChart(weeks, weeklyGoal, today)
+            var details by rememberSaveable { mutableStateOf(false) }
+            DisclosureRow(stringResource(R.string.weekly_counts), details, { details = !details })
+            if (details) {
+                if (range.start <= weekStart(today).minusWeeks(1)) {
+                    KeyValueRow(
+                        stringResource(R.string.average_completed_weeks),
+                        String.format(finnishLocale, "%.1f", averageWeeklyAttendance(history, range, today)),
+                        numeric = true
+                    )
+                }
+                weeks.forEach {
+                    KeyValueRow(
+                        stringResource(R.string.week_of_date, it.week.axisDate()),
+                        pluralStringResource(R.plurals.workout_count, it.count, it.count),
+                        modifier = Modifier.semantics(mergeDescendants = true) {}
+                    )
+                }
+            }
         }
     }
 }
@@ -149,6 +172,13 @@ private fun ProgressExercises(exercises: List<Exercise>, history: List<Workout>,
     val selectedId = selected?.takeIf { it in exerciseChoices } ?: exerciseChoices.firstOrNull()
     var basisChoice by rememberSaveable(selectedId) { mutableStateOf<String?>(null) }
     var showExercise by rememberSaveable(initialExerciseId) { mutableStateOf(initialExerciseId != null) }
+    val bases = available.filter { it.row.exerciseId == selectedId }
+    val item = if (showExercise) {
+        bases.find { it.comparisonKey() == basisChoice }
+            ?: defaultComparison(exercises.find { it.id == selectedId }, bases)
+    } else {
+        null
+    }
     if (!showExercise) {
         ProgressExerciseList(exercises, available, history, range) {
             selected = it
@@ -159,9 +189,6 @@ private fun ProgressExercises(exercises: List<Exercise>, history: List<Workout>,
     }
 
     ListRow(stringResource(R.string.all_exercises), onClick = { showExercise = false })
-    val bases = available.filter { it.row.exerciseId == selectedId }
-    val item = bases.find { it.comparisonKey() == basisChoice }
-        ?: defaultComparison(exercises.find { it.id == selectedId }, bases)
     if (item == null) {
         EmptyState(stringResource(R.string.no_performed_exercise))
         return
@@ -177,8 +204,7 @@ private fun ProgressExercises(exercises: List<Exercise>, history: List<Workout>,
                 available,
                 exerciseChoices,
                 item.row.exerciseId,
-                onSelect = { selected = it },
-                modifier = Modifier.weight(1f).align(Alignment.CenterVertically)
+                onSelect = { selected = it }
             )
         },
         comparisonSelector = { ProgressComparisonSelector(item, bases) { basisChoice = it } }
@@ -231,9 +257,13 @@ private fun ProgressExerciseList(
             } ?: resources.getString(R.string.done).takeIf { series.isNotEmpty() }
             item {
                 ListRow(
-                    exercise?.name ?: representative.row.name,
+                    (exercise?.name ?: representative.row.name).exerciseDisplayName(context),
                     subtitle = subtitle,
-                    trailing = if (values.size >= 2) ({ ExerciseSparkline(series) }) else null,
+                    trailing = if (values.size >= 2) {
+                        { ExerciseSparkline(series, latestCenter = InShapeTheme.colors.background) }
+                    } else {
+                        null
+                    },
                     onClick = { onSelect(exerciseId) }
                 )
             }
@@ -250,9 +280,10 @@ private fun ProgressExerciseSelector(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val labels = exerciseChoices.map { id ->
-        exercises.find { it.id == id }?.name
-            ?: available.first { it.row.exerciseId == id }.row.name
+        val name = exercises.find { it.id == id }?.name ?: available.first { it.row.exerciseId == id }.row.name
+        name.exerciseDisplayName(context)
     }
     SelectField(
         stringResource(R.string.exercise),
@@ -260,7 +291,6 @@ private fun ProgressExerciseSelector(
         exerciseChoices,
         onSelect,
         modifier,
-        inline = true,
         optionLabel = { id ->
             val index = exerciseChoices.indexOf(id)
             val label = labels[index]
@@ -295,7 +325,7 @@ private fun ProgressComparisonSelector(item: WorkoutItem, bases: List<WorkoutIte
 private fun ProgressExerciseDetail(
     history: List<Workout>,
     query: ExerciseMetricQuery,
-    exerciseSelector: @Composable FlowRowScope.() -> Unit,
+    exerciseSelector: @Composable () -> Unit,
     comparisonSelector: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -311,16 +341,26 @@ private fun ProgressExerciseDetail(
         null
     }
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
-        ResponsiveRow {
-            exerciseSelector()
+        exerciseSelector()
+        GroupedPanel {
+            if (latest != null) {
+                val current = latest.second
+                val best = if (basis == MeasurementBasis.Assistance) recorded.minOf { it.second } else recorded.maxOf { it.second }
+                Column {
+                    DisplayValue(basis.progressValue(context, current), style = InShapeType.progressValue)
+                    if (current.compareTo(best) == 0) {
+                        Text(stringResource(R.string.best_so_far), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
             if (change != null) {
                 val sign = if (change.signum() > 0) "+" else "−"
-                FlowRow(
-                    Modifier.align(Alignment.CenterVertically),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall),
-                    itemVerticalAlignment = Alignment.CenterVertically
-                ) {
-                    Pill(sign + basis.progressChange(context, change.abs()), tone = PillTone.Accent)
+                Column {
+                    Text(
+                        sign + basis.progressChange(context, change.abs()),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textSecondary
+                    )
                     Text(
                         stringResource(R.string.progress_since_date, checkNotNull(baseline).first.axisDate()),
                         style = MaterialTheme.typography.bodyMedium,
@@ -328,19 +368,9 @@ private fun ProgressExerciseDetail(
                     )
                 }
             }
+            ExerciseChart(points, basis)
+            comparisonSelector()
         }
-        if (latest != null) {
-            val current = latest.second
-            val best = if (basis == MeasurementBasis.Assistance) recorded.minOf { it.second } else recorded.maxOf { it.second }
-            Column {
-                Text(basis.progressValue(context, current), style = MaterialTheme.typography.displaySmall)
-                if (current.compareTo(best) == 0) {
-                    Text(stringResource(R.string.best_so_far), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                }
-            }
-        }
-        comparisonSelector()
-        ExerciseChart(points, basis)
     }
 }
 

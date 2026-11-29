@@ -12,15 +12,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,20 +46,21 @@ import com.emmah.inshape.data.Workout
 import com.emmah.inshape.data.WorkoutItem
 import com.emmah.inshape.feature.workout.setSummary
 import com.emmah.inshape.media.PhotoStore
-import com.emmah.inshape.ui.components.AppMenu
 import com.emmah.inshape.ui.components.EmptyState
-import com.emmah.inshape.ui.components.HeaderIconButton
+import com.emmah.inshape.ui.components.HeaderAddButton
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
-import com.emmah.inshape.ui.components.MenuAction
+import com.emmah.inshape.ui.components.MainPageHeader
 import com.emmah.inshape.ui.components.OutlineButton
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.ScreenHeader
 import com.emmah.inshape.ui.components.ScreenTabs
 import com.emmah.inshape.ui.components.SearchField
+import com.emmah.inshape.ui.components.SectionHeader
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.formatDuration
 import com.emmah.inshape.ui.theme.hasArtworkColumns
 import com.emmah.inshape.ui.theme.shortDate
@@ -114,9 +111,7 @@ fun LibraryScreen(
     onRoutine: (String) -> Unit,
     vm: JournalViewModel,
     modifier: Modifier = Modifier,
-    onProgram: ((String) -> Unit)? = null,
-    onRoutineProposal: (() -> Unit)? = null,
-    onImport: ((String) -> Unit)? = null
+    onProgram: ((String) -> Unit)? = null
 ) {
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -126,19 +121,28 @@ fun LibraryScreen(
     val recorded = remember(history, context) { lastRecordedValues(context, history) }
     val firstPhotos = remember(data.photos) { firstPhotosByExercise(data.photos) }
     val colors = InShapeTheme.colors
-    Page(modifier) {
-        LibraryHeader(
-            creatingRoutine = segment == 0,
-            onCreate = { if (segment == 0) onRoutine("new") else onExercise("new") },
-            onRoutineProposal = onRoutineProposal,
-            onImport = onImport
-        )
-        ScreenTabs(listOf(stringResource(R.string.routines), stringResource(R.string.exercises)), segment, { segment = it })
+    Page(modifier, topBar = {
+        MainPageHeader {
+            LibraryHeader(
+                creatingRoutine = segment == 0,
+                onCreate = { if (segment == 0) onRoutine("new") else onExercise("new") }
+            )
+            ScreenTabs(
+                listOf(stringResource(R.string.training_plans), stringResource(R.string.exercises)),
+                segment,
+                { segment = it },
+                grouped = true
+            )
+        }
+    }) {
         if (segment == 0) {
-            LibraryRoutines(data, onRoutine)
             if (onProgram != null) {
-                com.emmah.inshape.feature.program.ProgramList(vm.container.programs, onProgram)
+                val catalog = vm.container.programs
+                val programId = data.programEnrollment?.takeIf { it.catalogVersion == catalog.schemaVersion }?.programId
+                com.emmah.inshape.feature.program.ProgramList(catalog, programId, onProgram)
             }
+            SectionHeader(stringResource(R.string.own_routines), warm = true)
+            LibraryRoutines(data, onRoutine)
         } else {
             Row(
                 Modifier.height(IntrinsicSize.Min),
@@ -156,7 +160,7 @@ fun LibraryScreen(
                     onCheckedChange = { favorites = it },
                     modifier = Modifier.width(Dimens.button).fillMaxHeight(),
                     shape = InShapeShapes.field,
-                    color = colors.background,
+                    color = colors.surface,
                     contentColor = if (favorites) colors.ink else colors.textSecondary,
                     border = BorderStroke(Dimens.line, colors.fieldBorder)
                 ) {
@@ -172,15 +176,11 @@ fun LibraryScreen(
             val query = search.trim().split(Regex("\\s+"))
             val matching = data.exercises.filter { exercise ->
                 !exercise.archived && (!favorites || exercise.favorite) && query.all { term ->
-                    listOf(
-                        exercise.name,
-                        exercise.name.exerciseDisplayName(context),
-                        exercise.nickname,
+                    exercise.matchesExerciseSearch(context, term) || listOf(
                         exercise.category,
                         exercise.category.categoryLabel(context),
                         exercise.location,
-                        exercise.location.locationLabel(context),
-                        exercise.equipmentName
+                        exercise.location.locationLabel(context)
                     )
                         .any { it.contains(term, ignoreCase = true) }
                 }
@@ -188,7 +188,7 @@ fun LibraryScreen(
             if (matching.isEmpty()) {
                 Text(stringResource(R.string.no_matching_exercises), style = MaterialTheme.typography.titleMedium)
             } else {
-                ListCard {
+                ListCard(grouped = true) {
                     matching.forEach { exercise ->
                         item {
                             LibraryExerciseRow(
@@ -207,43 +207,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryHeader(
-    creatingRoutine: Boolean,
-    onCreate: () -> Unit,
-    onRoutineProposal: (() -> Unit)?,
-    onImport: ((String) -> Unit)?
-) {
-    var addMenu by remember { mutableStateOf(false) }
-    ScreenHeader(stringResource(R.string.library), trailing = {
-        Box {
-            val label = stringResource(if (creatingRoutine) R.string.new_routine else R.string.new_exercise)
-            HeaderIconButton(Icons.Outlined.Add, label, { addMenu = true }, primaryAdd = true)
-            AppMenu(addMenu, { addMenu = false }) {
-                MenuAction(label, Icons.Outlined.Add, {
-                    addMenu = false
-                    onCreate()
-                })
-                if (creatingRoutine && onRoutineProposal != null) {
-                    MenuAction(stringResource(R.string.build_routine), Icons.Outlined.AutoAwesome, {
-                        addMenu = false
-                        onRoutineProposal()
-                    })
-                }
-                if (onImport != null) {
-                    val importIcon = if (creatingRoutine) Icons.Outlined.FileOpen else Icons.Outlined.FileUpload
-                    MenuAction(
-                        stringResource(
-                            if (creatingRoutine) R.string.import_program else R.string.import_equipment
-                        ),
-                        importIcon,
-                        {
-                            addMenu = false
-                            onImport(if (creatingRoutine) "program" else "equipment")
-                        }
-                    )
-                }
-            }
-        }
+private fun LibraryHeader(creatingRoutine: Boolean, onCreate: () -> Unit) {
+    ScreenHeader(stringResource(R.string.library), warm = true, trailing = {
+        val label = stringResource(if (creatingRoutine) R.string.new_routine else R.string.new_exercise)
+        HeaderAddButton(label, onCreate)
     })
 }
 
@@ -270,14 +237,16 @@ private fun LibraryRoutines(data: JournalSnapshot, onRoutine: (String) -> Unit) 
             icon = Icons.Outlined.Add
         )
     } else {
-        ListCard {
+        ListCard(grouped = true) {
             data.routines.forEach { routine ->
                 item {
                     val count = data.routineItems.count { it.routineId == routine.id }
                     ListRow(
                         routine.title,
                         subtitle = routineSummary(count, routine.durationMinutes),
-                        onClick = { onRoutine(routine.id) }
+                        onClick = { onRoutine(routine.id) },
+                        titleStyle = InShapeType.featuredRow,
+                        grouped = true
                     )
                 }
             }
@@ -300,7 +269,9 @@ private fun LibraryExerciseRow(exercise: Exercise, last: LastRecordedValue?, pho
                 null
             },
             onClick = onClick,
-            showChevron = false
+            titleStyle = MaterialTheme.typography.titleMedium,
+            showChevron = false,
+            grouped = true
         )
     }
 }
@@ -333,7 +304,9 @@ fun ExercisePickerList(
         SearchField(search, { search = it }, stringResource(R.string.find_exercise), Modifier.fillMaxWidth())
         if (onCreate != null) OutlineButton(stringResource(R.string.create_exercise), onCreate)
         val exercises = data.exercises.filter { !it.archived && it.id !in excluded }
-        val matching = exercises.filter { it.name.contains(search.trim(), true) || it.nickname.contains(search.trim(), true) }
+        val query = search.trim()
+        val context = LocalContext.current
+        val matching = exercises.filter { it.matchesExerciseSearch(context, query) }
         if (matching.isEmpty()) {
             Text(if (exercises.isEmpty()) stringResource(R.string.no_exercises_to_add) else stringResource(R.string.no_matching_exercises))
         } else {

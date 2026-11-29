@@ -31,7 +31,7 @@ fun AppMenu(
         modifier,
         offset = DpOffset(if (inHeader) -Dimens.headerActionEnd else Dimens.zero, Dimens.zero),
         shape = InShapeShapes.card,
-        containerColor = InShapeTheme.colors.background,
+        containerColor = InShapeTheme.colors.surface,
         tonalElevation = Dimens.zero,
         shadowElevation = Dimens.zero,
         border = BorderStroke(Dimens.line, InShapeTheme.colors.divider),

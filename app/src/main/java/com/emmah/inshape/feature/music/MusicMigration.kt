@@ -17,3 +17,10 @@ internal val musicMigration1To2 = object : Migration(1, 2) {
         )
     }
 }
+
+internal val musicMigration2To3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE ListeningEvent")
+        db.execSQL("DROP TABLE PlaylistReceipt")
+    }
+}

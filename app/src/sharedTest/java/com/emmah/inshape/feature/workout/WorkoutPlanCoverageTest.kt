@@ -1,19 +1,17 @@
 package com.emmah.inshape.feature.workout
 
-import android.view.KeyEvent
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.emmah.inshape.R
 import com.emmah.inshape.RedesignInteractionFixture
 import com.emmah.inshape.data.Exercise
@@ -42,7 +40,7 @@ class WorkoutPlanCoverageTest : RedesignInteractionFixture() {
             app.repository.startWorkout(StartSource.Routine(routineId))
         }
         fun routineContainsAddedExercise() = snapshot().routineItems.any { it.routineId == routineId && it.exerciseId == newExercise.id }
-        click(ui(R.string.resume_workout))
+        compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         click(ui(R.string.add_exercise))
         click(newExercise.name)
         awaitWrite { snapshot().active?.items?.any { it.row.exerciseId == newExercise.id } == true }
@@ -98,13 +96,10 @@ class WorkoutPlanCoverageTest : RedesignInteractionFixture() {
             repo.saveSetDraft(setId, "20", "10")
             repo.setSetCompleted(setId, true)
         }
-        click(ui(R.string.resume_workout))
+        compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         compose.onNode(hasText(ui(R.string.performed_minutes_optional)) and hasSetTextAction())
             .performScrollTo().performTextReplacement("8")
-        if (compose.onAllNodesWithText(ui(R.string.exercise_done)).fetchSemanticsNodes().isEmpty()) {
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        }
-        click(ui(R.string.exercise_done))
+        markExerciseDone()
         awaitWrite { snapshot().active?.currentItem()?.row?.exerciseId == recorded.id }
 
         fun removeRecorded() {
@@ -154,7 +149,7 @@ class WorkoutPlanCoverageTest : RedesignInteractionFixture() {
                 )
             )
         }
-        click(ui(R.string.resume_workout))
+        compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         val current = checkNotNull(snapshot().active?.currentItem())
         val name = current.row.name.exerciseDisplayName(context)
         compose.onNodeWithContentDescription(ui(R.string.named_options, name)).performScrollTo().performClick()

@@ -192,7 +192,8 @@ class HealthSharing(private val repository: JournalRepository, private val gatew
         }
     }
     companion object {
-        fun eligible(workout: Workout?): Boolean = workout != null && workout.qualifiesForAttendance && workout.row.timingConfirmed &&
+        fun eligible(workout: Workout?): Boolean = workout != null && workout.row.state == "COMPLETED" &&
+            workout.hasPerformedWork && workout.row.timingConfirmed &&
             workout.row.start != null && workout.row.end != null &&
             Instant.parse(workout.row.end).isAfter(Instant.parse(workout.row.start))
     }

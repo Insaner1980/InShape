@@ -1,9 +1,7 @@
 package com.emmah.inshape.feature.history
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,17 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.QuestionAnswer
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,22 +38,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmah.inshape.JournalViewModel
@@ -72,49 +57,38 @@ import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.Workout
 import com.emmah.inshape.data.monthGrid
 import com.emmah.inshape.data.newId
-import com.emmah.inshape.feature.checkin.bodyRegions
-import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.feature.progress.ProgressScreen
-import com.emmah.inshape.feature.workout.SetRow
-import com.emmah.inshape.feature.workout.SetTableHeader
-import com.emmah.inshape.feature.workout.itemSummary
 import com.emmah.inshape.ui.components.ActionRow
-import com.emmah.inshape.ui.components.AppMenu
-import com.emmah.inshape.ui.components.ConfirmDialog
 import com.emmah.inshape.ui.components.DialogAction
+import com.emmah.inshape.ui.components.DisplayValue
 import com.emmah.inshape.ui.components.EditorSheet
 import com.emmah.inshape.ui.components.EmptyState
+import com.emmah.inshape.ui.components.GroupedPanel
+import com.emmah.inshape.ui.components.HeaderAddButton
 import com.emmah.inshape.ui.components.HeaderIconButton
 import com.emmah.inshape.ui.components.KeyValueRow
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
-import com.emmah.inshape.ui.components.MenuAction
+import com.emmah.inshape.ui.components.MainPageHeader
 import com.emmah.inshape.ui.components.Page
-import com.emmah.inshape.ui.components.Pill
-import com.emmah.inshape.ui.components.PushedHeader
 import com.emmah.inshape.ui.components.RecordedDatePicker
-import com.emmah.inshape.ui.components.ResponsiveRow
 import com.emmah.inshape.ui.components.ScreenHeader
 import com.emmah.inshape.ui.components.ScreenTabs
 import com.emmah.inshape.ui.components.SectionHeader
 import com.emmah.inshape.ui.components.TextAction
 import com.emmah.inshape.ui.components.TextField
-import com.emmah.inshape.ui.theme.ArtworkWash
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.dateTime
-import com.emmah.inshape.ui.theme.displayedDurationSeconds
 import com.emmah.inshape.ui.theme.finnishLocale
 import com.emmah.inshape.ui.theme.formatDuration
-import com.emmah.inshape.ui.theme.hasArtworkColumns
 import com.emmah.inshape.ui.theme.longDate
 import com.emmah.inshape.ui.theme.monthName
 import com.emmah.inshape.ui.theme.monthTitle
 import com.emmah.inshape.ui.theme.shortDate
 import com.emmah.inshape.ui.theme.workoutTime
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -131,18 +105,19 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     initialView: String = "calendar",
     initialExerciseId: String? = null,
-    onQuestions: (() -> Unit)? = null
+    initialDate: String? = null
 ) {
     var view by rememberSaveable(initialView, initialExerciseId) { mutableStateOf(initialView) }
-    var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
+    val entryDate = remember(initialDate) { initialDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }
+    var monthText by rememberSaveable(initialDate) { mutableStateOf(YearMonth.from(entryDate ?: today).toString()) }
     val month = YearMonth.parse(monthText)
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable(initialDate) { mutableStateOf(entryDate?.toString()) }
     var datePicker by rememberSaveable { mutableStateOf(false) }
     var past by rememberSaveable { mutableStateOf(false) }
     var pastPicker by rememberSaveable { mutableStateOf(false) }
     var pastDate by rememberSaveable { mutableStateOf(today.toString()) }
-    var pastTitle by rememberSaveable { mutableStateOf("") }
-    var showPastTitleError by rememberSaveable { mutableStateOf(false) }
+    val defaultTitle = stringResource(R.string.workout)
+    var pastTitle by rememberSaveable { mutableStateOf(defaultTitle) }
     val submissions by vm.submissions.collectAsStateWithLifecycle()
     val pastKey = "create-past-workout"
     val pastOrigin = rememberSaveable { newId() }
@@ -166,38 +141,28 @@ fun HistoryScreen(
         }
     }
     val header: @Composable () -> Unit = {
-        ScreenHeader(stringResource(R.string.history), trailing = {
-            Row {
-                if (onQuestions != null) {
-                    HeaderIconButton(Icons.Outlined.QuestionAnswer, stringResource(R.string.ask_journal), onQuestions)
-                }
-                HeaderIconButton(Icons.Outlined.Add, stringResource(R.string.add_past_workout), {
+        MainPageHeader {
+            ScreenHeader(stringResource(R.string.history), warm = true, trailing = {
+                HeaderAddButton(stringResource(R.string.add_past_workout), {
                     if (!creatingPastWorkout && !past) {
-                        pastDate = today.toString()
-                        pastTitle = ""
-                        showPastTitleError = false
+                        pastDate = selected?.takeIf { LocalDate.parse(it) <= today } ?: today.toString()
+                        pastTitle = defaultTitle
                         past = true
                     }
-                }, primaryAdd = true, enabled = !creatingPastWorkout)
-            }
-        })
-        ScreenTabs(
-            listOf(stringResource(R.string.calendar), stringResource(R.string.progress)),
-            if (view ==
-                "progress"
-            ) {
-                1
-            } else {
-                0
-            },
-            { view = if (it == 0) "calendar" else "progress" }
-        )
+                }, enabled = !creatingPastWorkout)
+            })
+            ScreenTabs(
+                listOf(stringResource(R.string.calendar), stringResource(R.string.progress)),
+                if (view == "progress") 1 else 0,
+                { view = if (it == 0) "calendar" else "progress" },
+                grouped = true
+            )
+        }
     }
     if (view == "progress") {
         ProgressScreen(data, today, modifier, initialExerciseId, header)
     } else {
-        Page(modifier) {
-            header()
+        Page(modifier, topBar = header) {
             val monthRecords = data.historyIn(DateRange(month.atDay(1), month.atEndOfMonth()))
             HistoryCalendar(
                 month,
@@ -222,27 +187,15 @@ fun HistoryScreen(
         }
     }
     if (past) {
-        val pastTitleFocus = remember { FocusRequester() }
         EditorSheet(stringResource(R.string.add_past_workout), { past = false }) {
             KeyValueRow(stringResource(R.string.workout_date), LocalDate.parse(pastDate).shortDate(), onClick = { pastPicker = true })
-            TextField(
-                pastTitle,
-                stringResource(R.string.workout_name),
-                { pastTitle = it },
-                modifier = Modifier.focusRequester(pastTitleFocus),
-                error = stringResource(R.string.workout_name_required).takeIf { showPastTitleError && pastTitle.isBlank() }
-            )
-            val keyboard = LocalSoftwareKeyboardController.current
+            TextField(pastTitle, stringResource(R.string.workout_name), { pastTitle = it }, singleLine = true)
             ActionRow(Modifier.align(Alignment.End)) {
                 DialogAction(stringResource(R.string.cancel), { past = false })
                 DialogAction(stringResource(R.string.continue_action), {
-                    if (past && !creatingPastWorkout && pastTitle.isBlank()) {
-                        showPastTitleError = true
-                        pastTitleFocus.requestFocus()
-                        keyboard?.show()
-                    } else if (past && !creatingPastWorkout) {
+                    if (past && !creatingPastWorkout) {
                         val date = pastDate
-                        val title = pastTitle
+                        val title = pastTitle.ifBlank { defaultTitle }
                         submittedPast = true
                         past = false
                         vm.submit(pastKey, pastOrigin) { createPastWorkout(date, title) }
@@ -317,12 +270,17 @@ private fun HistoryCalendar(
 ) {
     val colors = InShapeTheme.colors
     val largeText = LocalDensity.current.fontScale >= 1.3f
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
+    GroupedPanel(contentPadding = PaddingValues(horizontal = Dimens.innerSmall, vertical = Dimens.itemGap)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ onMonthChange(month.minusMonths(1)) }) {
                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.previous_month))
             }
-            TextAction(month.monthTitle(), onPickDate, Modifier.weight(1f), color = colors.text, icon = Icons.Outlined.CalendarMonth)
+            Box(
+                Modifier.weight(1f).heightIn(min = Dimens.touch).clickable(role = Role.Button, onClick = onPickDate),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(month.monthTitle(), style = InShapeType.warmSection, textAlign = TextAlign.Center)
+            }
             IconButton({ onMonthChange(month.plusMonths(1)) }) {
                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.next_month))
             }
@@ -367,22 +325,25 @@ private fun RowScope.CalendarDay(
 
     val dateText = date.toString()
     val recorded = monthRecords.any { it.row.journalDate == dateText && it.qualifiesForAttendance }
-    val recordedLabel = if (recorded) ", " + stringResource(R.string.workout_recorded) else ""
+    val status = stringResource(if (recorded) R.string.workout_recorded else R.string.no_workout)
     val todayLabel = if (date == today) ", " + stringResource(R.string.today_lowercase) else ""
+    val description = stringResource(R.string.day_workout_status, date.longDate(), status, todayLabel)
     val chosen = dateText == selected
     val colors = InShapeTheme.colors
     Box(
-        cell.clickable { onSelect(dateText) }.semantics {
-            contentDescription = date.shortDate() + recordedLabel + todayLabel
+        cell.clickable(role = Role.Button) { onSelect(dateText) }.semantics {
+            contentDescription = description
             this.selected = chosen
         },
         contentAlignment = Alignment.Center
     ) {
+        val mark = if (recorded && chosen) {
+            Modifier.size(Dimens.weekDay).border(Dimens.line, colors.ink, InShapeShapes.pill).padding(Dimens.ring)
+        } else {
+            Modifier.size(Dimens.weekDay)
+        }
         Surface(
-            Modifier.sizeIn(
-                minHeight = Dimens.weekDay,
-                minWidth = Dimens.weekDay
-            ),
+            mark,
             shape = InShapeShapes.pill,
             color = if (recorded) {
                 colors.ink
@@ -391,23 +352,18 @@ private fun RowScope.CalendarDay(
             } else {
                 Color.Transparent
             },
-            border = if (recorded && (chosen || date == today)) {
-                BorderStroke(Dimens.ring, colors.text)
-            } else if (date == today) {
-                BorderStroke(Dimens.ring, colors.ink)
-            } else {
-                null
+            border = when {
+                recorded -> null
+                date == today -> BorderStroke(Dimens.ring, colors.currentSet)
+                chosen -> BorderStroke(Dimens.line, colors.fieldBorder)
+                else -> null
             }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     date.dayOfMonth.toString(),
                     color = if (recorded) colors.onInk else colors.text,
-                    style = if (recorded || date == today) {
-                        MaterialTheme.typography.labelSmall
-                    } else {
-                        MaterialTheme.typography.bodyMedium
-                    }
+                    style = if (recorded || date == today) InShapeType.navSelected else InShapeType.nav
                 )
             }
         }
@@ -433,9 +389,9 @@ private fun ColumnScope.CalendarMonthWorkouts(
     )
     val qualifying = records.filter { it.qualifiesForAttendance }
     val durations = qualifying.mapNotNull { it.row.durationSeconds }
-    val drafts = data.workouts.filter { it.state == "DRAFT" }
+    val drafts = data.workouts.filter { it.state == "DRAFT" && (selected == null || it.journalDate == selected) }
     if (drafts.isNotEmpty()) {
-        ListCard {
+        ListCard(grouped = true) {
             drafts.forEach { draft ->
                 item {
                     ListRow(
@@ -444,41 +400,35 @@ private fun ColumnScope.CalendarMonthWorkouts(
                             R.string.unfinished_date,
                             LocalDate.parse(draft.journalDate).shortDate()
                         ),
-                        onClick = {
-                            onPast(draft.id)
-                        }
+                        onClick = { onPast(draft.id) },
+                        titleStyle = MaterialTheme.typography.titleMedium,
+                        grouped = true
                     )
                 }
             }
         }
     }
-    val summaries = listOfNotNull(
+    val summaries = listOf(
         qualifying.size.toString() to pluralStringResource(R.plurals.workout_count_label, qualifying.size),
         formatDuration(durations.sum()) to stringResource(R.string.total_time),
         (durations.takeIf { it.isNotEmpty() }?.average()?.toLong()?.let(::formatDuration) ?: "–") to stringResource(R.string.average)
     )
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().clip(InShapeShapes.card).background(ArtworkWash.Paper.brush())
-            .padding(PaddingValues(horizontal = Dimens.inner, vertical = Dimens.itemGap))
-    ) {
-        val ornament = records.isNotEmpty() && hasArtworkColumns() && summaries.all { (value, _) -> value.length <= 7 }
-        val compact = maxWidth < Dimens.setFallback && LocalDensity.current.fontScale >= 1.3f
-        FlowRow(
-            Modifier.fillMaxWidth().padding(end = if (ornament) Dimens.calendarOrnamentWidth else Dimens.zero),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.inner, Alignment.Start),
-            verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
-        ) {
-            summaries.forEach { (value, label) ->
-                HistorySummary(if (compact) value.replace(" min", " m") else value, label)
+    GroupedPanel {
+        BoxWithConstraints {
+            val perRow = if (maxWidth >= Dimens.setFallback && LocalDensity.current.fontScale < 1.3f) 3 else 1
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                maxItemsInEachRow = perRow,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall),
+                verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)
+            ) {
+                summaries.forEach { (value, label) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        DisplayValue(value, style = InShapeType.warmSection)
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                }
             }
-        }
-        if (ornament) {
-            Image(
-                painterResource(R.drawable.art_history_paper_calendar),
-                null,
-                Modifier.align(Alignment.BottomEnd).size(Dimens.calendarOrnamentWidth, Dimens.calendarOrnamentHeight),
-                alpha = if (colors.isDark) .22f else .65f
-            )
         }
     }
     if (durations.size <
@@ -490,11 +440,14 @@ private fun ColumnScope.CalendarMonthWorkouts(
             color = colors.textSecondary
         )
     }
-    SectionHeader(selected?.let { LocalDate.parse(it).shortDate() } ?: stringResource(R.string.month_workouts, month.monthName()))
+    SectionHeader(
+        selected?.let { LocalDate.parse(it).shortDate() } ?: stringResource(R.string.month_workouts, month.monthName()),
+        warm = true
+    )
     if (records.isEmpty()) {
         EmptyState(stringResource(R.string.no_workouts_period))
     } else {
-        ListCard {
+        ListCard(grouped = true) {
             records.forEach { workout ->
                 item {
                     val date = LocalDate.parse(workout.row.journalDate)
@@ -502,7 +455,9 @@ private fun ColumnScope.CalendarMonthWorkouts(
                         workout.row.title,
                         subtitle = listOfNotNull(date.shortDate(), workout.row.durationSeconds?.let(::formatDuration))
                             .joinToString(", "),
-                        onClick = { onOpen(workout.row.id) }
+                        onClick = { onOpen(workout.row.id) },
+                        titleStyle = MaterialTheme.typography.titleMedium,
+                        grouped = true
                     )
                 }
             }
@@ -510,153 +465,8 @@ private fun ColumnScope.CalendarMonthWorkouts(
     }
 }
 
-internal class WorkoutDetailMenu(val onRepeat: () -> Unit, val onTiming: () -> Unit, val onQuestions: (() -> Unit)?)
-
 @Composable
-internal fun WorkoutDetailScreen(
-    id: String,
-    data: JournalSnapshot,
-    vm: JournalViewModel,
-    actions: WorkoutDetailMenu,
-    onCheckIn: (String) -> Unit,
-    onDelete: () -> Unit,
-    onExercise: (String, String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val workout = data.workout(id) ?: return
-    val uses24Hours = DateFormat.is24HourFormat(LocalContext.current)
-    var deletion by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var editing by rememberSaveable(id) { mutableStateOf(false) }
-    val colors = InShapeTheme.colors
-    Page(modifier, topBar = {
-        PushedHeader(onBack = onDelete) {
-            Box {
-                HeaderIconButton(Icons.Outlined.MoreVert, stringResource(R.string.workout_options), { menu = true })
-                AppMenu(menu, { menu = false }, inHeader = true) {
-                    MenuAction(stringResource(R.string.repeat_workout), Icons.Outlined.Replay, {
-                        menu = false
-                        actions.onRepeat()
-                    })
-                    MenuAction(stringResource(R.string.edit_workout), Icons.Outlined.Edit, {
-                        menu = false
-                        actions.onTiming()
-                    })
-                    MenuAction(
-                        if (editing) {
-                            stringResource(
-                                R.string.finish_edit_sets
-                            )
-                        } else {
-                            stringResource(R.string.edit_sets)
-                        },
-                        Icons.Outlined.Edit,
-                        {
-                            menu = false
-                            editing = !editing
-                        }
-                    )
-                    if (actions.onQuestions != null) {
-                        MenuAction(stringResource(R.string.ask_workout), Icons.Outlined.QuestionAnswer, {
-                            menu = false
-                            actions.onQuestions()
-                        })
-                    }
-                }
-            }
-        }
-    }) {
-        Text(workout.row.title, style = MaterialTheme.typography.headlineLarge)
-        Text(
-            LocalDate.parse(workout.row.journalDate).longDate(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textSecondary
-        )
-        Text(
-            workout.row.displayedDurationSeconds()?.let(::formatDuration) ?: stringResource(R.string.duration_not_recorded),
-            style = MaterialTheme.typography.displaySmall
-        )
-        com.emmah.inshape.feature.workout.WorkoutMetrics(workout)
-        if (!workout.hasPerformedWork) {
-            Text(
-                stringResource(R.string.note_only_workout),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        if (workout.row.note.isNotBlank()) {
-            SectionHeader(stringResource(R.string.workout_note))
-            Text(workout.row.note)
-        }
-        WorkoutDetailExercises(workout, vm, editing, onExercise)
-        WorkoutDetailCheckIns(workout, uses24Hours, onCheckIn)
-        com.emmah.inshape.health.WorkoutHealthControls(workout, data, vm)
-        TextAction(stringResource(R.string.delete_workout), {
-            deletion = true
-        }, Modifier.align(Alignment.CenterHorizontally), color = colors.error, icon = Icons.Outlined.Delete)
-    }
-    if (deletion) {
-        ConfirmDialog(
-            stringResource(R.string.delete_workout_question),
-            stringResource(R.string.delete_workout_message),
-            stringResource(R.string.delete),
-            destructive = true,
-            {
-                vm.write {
-                    deleteWorkout(id)
-                    onDelete()
-                }
-                deletion =
-                    false
-            },
-            { deletion = false }
-        )
-    }
-}
-
-@Composable
-private fun WorkoutDetailExercises(workout: Workout, vm: JournalViewModel, editing: Boolean, onExercise: (String, String) -> Unit) {
-    SectionHeader(stringResource(R.string.exercises))
-    ListCard {
-        workout.items.forEach { exercise ->
-            item {
-                ListRow(
-                    exercise.row.name,
-                    subtitle = itemSummary(LocalContext.current, exercise),
-                    onClick = { onExercise(exercise.row.exerciseId, exercise.row.id) },
-                    details = {
-                        if (exercise.row.note.isNotBlank()) {
-                            Text(exercise.row.note, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                )
-                Column(
-                    Modifier.padding(bottom = Dimens.innerSmall),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
-                ) {
-                    when (exercise.row.disposition) {
-                        "SKIPPED" -> Pill(stringResource(R.string.skipped))
-                        "PLANNED", "IN_PROGRESS", "INCOMPLETE" -> Pill(stringResource(R.string.incomplete))
-                    }
-                    if (editing && exercise.sets.isNotEmpty()) {
-                        SetTableHeader(exercise.row.basis)
-                        exercise.sets.forEachIndexed { index, set ->
-                            SetRow(set, index + 1, exercise.row.basis, vm)
-                        }
-                    }
-                    if (exercise.row.discomfort) {
-                        Text(
-                            stringResource(R.string.discomfort_noted),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkoutDetailCheckIns(workout: Workout, uses24Hours: Boolean, onCheckIn: (String) -> Unit) {
+internal fun WorkoutDetailCheckIns(workout: Workout, uses24Hours: Boolean, onCheckIn: (String) -> Unit) {
     SectionHeader(stringResource(R.string.check_ins))
     ListCard {
         listOf(
@@ -677,8 +487,12 @@ private fun WorkoutDetailCheckIns(workout: Workout, uses24Hours: Boolean, onChec
                     }
                 }
                 ListRow(
-                    if (phase == "NEXT_DAY" && check == null) stringResource(R.string.next_day_check_in) else label,
-                    subtitle = summary,
+                    when {
+                        phase == "AFTER" && check == null -> stringResource(R.string.add_check_in)
+                        phase == "NEXT_DAY" && check == null -> stringResource(R.string.next_day_check_in)
+                        else -> label
+                    },
+                    subtitle = if (phase == "AFTER" && check == null) label else summary,
                     onClick = { onCheckIn(phase) },
                     details = {
                         if (check != null) {
@@ -689,23 +503,5 @@ private fun WorkoutDetailCheckIns(workout: Workout, uses24Hours: Boolean, onChec
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun HistorySummary(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    labelStyle: TextStyle = MaterialTheme.typography.bodySmall
-) {
-    val colors = InShapeTheme.colors
-    Column(modifier) {
-        Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            color = if (value == stringResource(R.string.none)) colors.textSecondary else colors.text
-        )
-        Text(label, style = labelStyle, color = colors.textSecondary)
     }
 }

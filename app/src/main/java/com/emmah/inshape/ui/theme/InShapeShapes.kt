@@ -13,6 +13,7 @@ object InShapeShapes {
     val field = RoundedCornerShape(12.dp)
     val button
         @Composable get() = RoundedCornerShape(dimensionResource(R.dimen.button_corner_radius))
+    val panel = RoundedCornerShape(16.dp)
     val card = RoundedCornerShape(20.dp)
     val segment = RoundedCornerShape(9.dp)
     val pill = CircleShape

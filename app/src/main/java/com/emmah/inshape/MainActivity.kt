@@ -26,6 +26,7 @@ open class MainActivity : ComponentActivity() {
 
     protected open val allowWorkoutStart = false
     private var entryAction by mutableStateOf<Pair<String, Long>?>(null)
+    private var entryWorkoutId by mutableStateOf<String?>(null)
     private var entrySequence = 0L
 
     // Optional preview publication can fail inside Glance or the launcher without blocking the app.
@@ -48,15 +49,21 @@ open class MainActivity : ComponentActivity() {
         } else {
             entrySequence = savedInstanceState.getLong(ENTRY_SEQUENCE)
             entryAction = savedInstanceState.getString(ENTRY_ACTION)?.let { it to entrySequence }
+            entryWorkoutId = savedInstanceState.getString(ENTRY_WORKOUT_ID)
         }
         enableEdgeToEdge()
         val container = (application as InShapeApplication).container
         setContent {
             ActivityTheme(container.themeSettings) {
-                AppNavigation(container, entryAction = entryAction, consumeEntry = {
-                    entryAction =
-                        null
-                })
+                AppNavigation(
+                    container,
+                    entryAction = entryAction,
+                    entryWorkoutId = entryWorkoutId,
+                    consumeEntry = {
+                        entryAction = null
+                        entryWorkoutId = null
+                    }
+                )
             }
         }
     }
@@ -64,6 +71,7 @@ open class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putLong(ENTRY_SEQUENCE, entrySequence)
         outState.putString(ENTRY_ACTION, entryAction?.first)
+        outState.putString(ENTRY_WORKOUT_ID, entryWorkoutId)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -75,12 +83,14 @@ open class MainActivity : ComponentActivity() {
         if (intent.action in listOf(OPEN_TODAY, OPEN_WORKOUT, OPEN_FINISH, OPEN_MUSIC) ||
             (allowWorkoutStart && intent.action == START_OR_RESUME)
         ) {
+            entryWorkoutId = intent.data?.takeIf { it.scheme == "inshape" && it.authority == "active-workout" }?.lastPathSegment
             entryAction = intent.action!! to ++entrySequence
         }
     }
     companion object {
         private const val ENTRY_ACTION = "entry_action"
         private const val ENTRY_SEQUENCE = "entry_sequence"
+        private const val ENTRY_WORKOUT_ID = "entry_workout_id"
         const val START_OR_RESUME = "com.emmah.inshape.START_OR_RESUME"
         const val OPEN_WORKOUT = "com.emmah.inshape.OPEN_WORKOUT"
         const val OPEN_FINISH = "com.emmah.inshape.OPEN_FINISH"

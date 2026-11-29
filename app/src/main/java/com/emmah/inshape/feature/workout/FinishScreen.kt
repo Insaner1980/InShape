@@ -43,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
@@ -57,7 +56,6 @@ import com.emmah.inshape.data.newId
 import com.emmah.inshape.data.resolveRecordedTime
 import com.emmah.inshape.feature.checkin.CheckInDraft
 import com.emmah.inshape.feature.checkin.EffortChoices
-import com.emmah.inshape.feature.checkin.EffortLevel
 import com.emmah.inshape.feature.checkin.EnergyChoices
 import com.emmah.inshape.feature.checkin.PainInput
 import com.emmah.inshape.feature.checkin.checkInDraft
@@ -65,6 +63,7 @@ import com.emmah.inshape.ui.components.ArtworkHeader
 import com.emmah.inshape.ui.components.ButtonSize
 import com.emmah.inshape.ui.components.ConfirmDialog
 import com.emmah.inshape.ui.components.DisclosureRow
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
 import com.emmah.inshape.ui.components.NumberField
@@ -80,6 +79,7 @@ import com.emmah.inshape.ui.theme.ArtworkWash
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.dateTime
 import com.emmah.inshape.ui.theme.durationParts
 import com.emmah.inshape.ui.theme.formatDuration
@@ -102,7 +102,7 @@ fun WorkoutMetrics(workout: Workout, modifier: Modifier = Modifier) {
         ).forEach { (value, label) ->
             Surface(Modifier.weight(1f), shape = InShapeShapes.field, color = InShapeTheme.colors.surface) {
                 Column(Modifier.padding(Dimens.rowPadding), verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)) {
-                    Text(value.toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(value.toString(), style = InShapeType.workoutValue)
                     Text(
                         pluralStringResource(label, value),
                         style = MaterialTheme.typography.labelSmall,
@@ -122,8 +122,13 @@ private fun DurationSummary(seconds: Long?) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
             durationParts(seconds).forEach { (number, unit) ->
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Dimens.innerTiny)) {
-                    Text(number.toString(), Modifier.alignByBaseline(), style = MaterialTheme.typography.displayLarge)
-                    Text(unit, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge)
+                    Text(number.toString(), Modifier.alignByBaseline(), style = InShapeType.summaryValue)
+                    Text(
+                        unit,
+                        Modifier.alignByBaseline(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InShapeTheme.colors.textSecondary
+                    )
                 }
             }
         }
@@ -139,6 +144,7 @@ fun FinishScreen(
     onBack: () -> Unit,
     onSaveComplete: () -> Unit,
     onDelete: () -> Unit,
+    onInvalidSet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val key = "finish:$id"
@@ -149,6 +155,12 @@ fun FinishScreen(
     val latestOnSaveComplete by rememberUpdatedState(onSaveComplete)
     val latestOnDelete by rememberUpdatedState(onDelete)
     val latestOnBack by rememberUpdatedState(onBack)
+    val latestOnInvalidSet by rememberUpdatedState(onInvalidSet)
+    val originalError = remember(id) { vm.workoutInputError.value }
+    val inputError by vm.workoutInputError.collectAsStateWithLifecycle()
+    LaunchedEffect(inputError) {
+        if (inputError != originalError && inputError?.workoutId == id) latestOnInvalidSet()
+    }
     LaunchedEffect(submission) {
         if (submission != null && vm.consumeSubmission(key, submission) && submission.origin == origin) {
             when (submission.result) {
@@ -161,10 +173,7 @@ fun FinishScreen(
     val workout = data.workout(id) ?: return
     val uses24Hours = DateFormat.is24HourFormat(LocalContext.current)
     var after by remember(id) {
-        val draft = data.checkInDraft(id, "AFTER", vm.container.clock, uses24Hours)
-        mutableStateOf(
-            draft.copy(checkIn = draft.checkIn.copy(effort = draft.checkIn.effort ?: EffortLevel.JustRight.stored))
-        )
+        mutableStateOf(data.checkInDraft(id, "AFTER", vm.container.clock, uses24Hours))
     }
     var savedForm by remember(id) {
         val payload = data.drafts.find { it.id == key && it.kind == "finish" }?.payload
@@ -190,7 +199,10 @@ fun FinishScreen(
     val colors = InShapeTheme.colors
     val zone = ZoneId.of(workout.row.zoneId)
     val timingReviewed = form.endMode == FinishDraft.EndMode.Manual && (form.unknownTimes || form.fixedStart != null)
-    val empty = nothingRecorded(workout, form.note)
+    val hasExerciseDurationDraft = workout.pendingItems.any { item ->
+        data.drafts.any { it.id == "duration:${item.row.id}" && it.kind == "duration" && it.payload.isNotBlank() }
+    }
+    val empty = !hasExerciseDurationDraft && nothingRecorded(workout, form.note, actualFinishDuration(form, workout.row.start))
     LaunchedEffect(id) {
         if (vm.submissions.value[key] == null) vm.saveDraft(key, "finish", Json.encodeToString(form))
     }
@@ -280,7 +292,7 @@ fun FinishScreen(
 }
 
 @Composable
-private fun AfterWorkoutCheckIn(
+private fun ColumnScope.AfterWorkoutCheckIn(
     after: CheckInDraft,
     submitting: Boolean,
     sharingEnabled: Boolean,
@@ -436,10 +448,7 @@ private fun ColumnScope.FinishHeader(workout: Workout, form: FinishDraft, empty:
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Check, null, tint = colors.onInk) }
         }
     }
-    Text(
-        if (empty) stringResource(R.string.nothing_recorded) else stringResource(R.string.workout_done),
-        style = MaterialTheme.typography.headlineLarge
-    )
+    DisplayHeading(if (empty) stringResource(R.string.nothing_recorded) else stringResource(R.string.workout_done))
     val dateLabel = LocalDate.parse(workout.row.journalDate).shortDate()
     if (empty) {
         Text("${workout.row.title}, $dateLabel", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
@@ -457,13 +466,11 @@ private fun ColumnScope.FinishHeader(workout: Workout, form: FinishDraft, empty:
             cropEnd = true
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
-                Text(workout.row.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(workout.row.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     dateLabel,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = colors.textSecondary
                 )
                 DurationSummary(finishDuration(form, workout.row.start))
                 if (!form.unknownTimes) {
@@ -512,13 +519,11 @@ private fun saveWorkout(
             val check = after.checkIn
             val hadCheckIn = workout.checkIns.any { it.phase == "AFTER" }
             val hasRatings = check.effort != null || check.energy != null
-            val hasNotes = check.feelings.isNotBlank() || check.note.isNotBlank() || value.note.isNotBlank()
+            val hasNotes = check.feelings.isNotBlank() || check.note.isNotBlank()
             val hasObservations = after.observations.isNotEmpty()
             val hasCheckInContent = hasRatings || hasNotes || hasObservations
             if (hadCheckIn || hasCheckInContent) {
                 saveCheckIn(check, after.observations)
-            } else {
-                deleteEditorDraft("checkin:$id:AFTER")
             }
             deleteEditorDraft(key)
         }
@@ -584,7 +589,7 @@ private fun FinishActions(
     onSave: () -> Unit,
     onDiscard: () -> Unit
 ) {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
         PrimaryButton(
             if (empty) stringResource(R.string.back_to_workout) else stringResource(R.string.save_workout),
             if (empty) onBack else onSave,

@@ -2,7 +2,14 @@ package com.emmah.inshape.feature.library
 
 import android.content.Context
 import com.emmah.inshape.R
+import com.emmah.inshape.data.Exercise
+import com.emmah.inshape.data.gymExercises
 import com.emmah.inshape.ui.theme.finnishLocale
+
+internal fun Exercise.matchesExerciseSearch(context: Context, query: String): Boolean =
+    name.contains(query, true) || name.exerciseDisplayName(context).contains(query, true) ||
+        nickname.contains(query, true) || equipmentName.contains(query, true) ||
+        gymExercises.any { it.name.equals(name.trim(), true) && it.equipmentName.contains(query, true) }
 
 internal fun String.exerciseDisplayName(context: Context): String = when (lowercase(finnishLocale)) {
     "warm-up bike" -> context.getString(R.string.exercise_warm_up_bike)
@@ -11,7 +18,7 @@ internal fun String.exerciseDisplayName(context: Context): String = when (lowerc
     "chest press" -> context.getString(R.string.exercise_chest_press)
     "lat pulldown" -> context.getString(R.string.exercise_lat_pulldown)
     "pulldown machine" -> context.getString(R.string.exercise_lat_pulldown)
-    "leg curl" -> context.getString(R.string.exercise_leg_curl)
+    "leg curl", "reiden koukistus istuen" -> context.getString(R.string.exercise_leg_curl)
     "hip flexor stretch" -> context.getString(R.string.exercise_hip_flexor_stretch)
     "shoulder mobility" -> context.getString(R.string.exercise_shoulder_mobility)
     "assisted pull-up machine" -> context.getString(R.string.exercise_assisted_pull_up)

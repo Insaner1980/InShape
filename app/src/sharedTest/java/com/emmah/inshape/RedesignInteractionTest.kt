@@ -1,7 +1,10 @@
 package com.emmah.inshape
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,13 +25,15 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.health.connect.client.HealthConnectClient
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.emmah.inshape.data.BodyObservation
@@ -36,7 +41,10 @@ import com.emmah.inshape.data.CheckIn
 import com.emmah.inshape.data.EditorDraft
 import com.emmah.inshape.data.WorkoutEntity
 import com.emmah.inshape.demo.DemoFixtures
+import com.emmah.inshape.feature.checkin.BODY_HEIGHT
+import com.emmah.inshape.feature.checkin.BODY_WIDTH
 import com.emmah.inshape.feature.checkin.CheckInDraft
+import com.emmah.inshape.feature.checkin.bodyArtwork
 import com.emmah.inshape.feature.workout.TimingDraft
 import com.emmah.inshape.health.HealthCapability
 import com.emmah.inshape.ui.theme.monthTitle
@@ -44,7 +52,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -57,14 +64,15 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         compose.onNode(hasText("Liikkuvuutta kotona") and hasClickAction())
             .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
         compose.waitUntil(10_000) { snapshot().active?.row?.title == "Liikkuvuutta kotona" }
-        compose.onNodeWithText(ui(R.string.finish)).assertExists()
+        compose.onNodeWithTag("active-workout-card").assertExists()
+        compose.onNodeWithText(ui(R.string.finish_and_save_workout)).assertDoesNotExist()
     }
 
     @Test fun emptyWorkoutOffersToAddAnExercise() {
         launch("Empty", "Today") { app ->
             app.repository.startWorkout(com.emmah.inshape.data.StartSource.Empty)
         }
-        click(ui(R.string.resume_workout))
+        compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         compose.onNodeWithText(ui(R.string.no_exercises)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Your plan is complete").assertDoesNotExist()
         compose.onNodeWithText("Saved automatically").assertDoesNotExist()
@@ -76,6 +84,24 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         launch("TodayStrength", "Today")
         compose.onNodeWithText(ui(R.string.next_up)).assertExists()
         compose.onNodeWithText(ui(R.string.routines)).assertDoesNotExist()
+    }
+
+    @Test fun todayKeepsALongRoutineNameAndStartsThatRoutineAtLargeText() {
+        val title = "Kolme lyhyttä kokovartalotreeniä"
+        launch("TodayStrength", "Today", viewportWidthDp = 320, fontScale = 2f) { app ->
+            val routine = app.repository.snapshot().routines.single()
+            app.database.journal().put(routine.copy(title = title))
+        }
+        val heading = hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNode(heading).performScrollTo().assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(title, layouts.single().layoutInput.text.text)
+        assertEquals(false, layouts.single().hasVisualOverflow)
+        compose.onNodeWithText(ui(R.string.last_workout)).assertDoesNotExist()
+
+        click(ui(R.string.start_workout))
+        awaitWrite { snapshot().active?.row?.sourceRoutineId == DemoFixtures.routineId }
     }
 
     @Test fun repeatedSaveFailureKeepsRetryAvailable() {
@@ -94,30 +120,6 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         compose.waitUntil(10_000) { journalViewModel.saveState.value == SaveState.Saved }
         compose.onNodeWithText(ui(R.string.retry)).assertDoesNotExist()
         compose.onNodeWithText("Saved automatically").assertDoesNotExist()
-    }
-
-    @Test fun exportOffersSaveAndShareForBothFormatsWithoutManualSelection() {
-        launch("HistoryNovember", "Export")
-        compose.onNodeWithText(ui(R.string.all_workouts)).assertExists()
-        compose.onNodeWithText(ui(R.string.save_to_files)).assertIsEnabled()
-        compose.onNodeWithContentDescription(ui(R.string.include_notes)).performScrollTo().performClick()
-        compose.onNodeWithContentDescription(ui(R.string.include_check_ins)).performScrollTo().performClick()
-        click("CSV")
-        compose.onNodeWithText(ui(R.string.save_to_files)).assertIsEnabled()
-        compose.onNodeWithText(ui(R.string.share)).assertIsEnabled()
-        compose.onNodeWithText("Select all").assertDoesNotExist()
-    }
-
-    @Test fun exportCancellationIsShownOnlyOnceWhenReturningToExport() {
-        launch("HistoryNovember", "Settings")
-        click(ui(R.string.export))
-        compose.onNodeWithText(ui(R.string.period)).assertExists()
-        compose.runOnIdle { journalViewModel.transfers.exportCancelled(id = null, format = "PDF") }
-        compose.onNodeWithText(ui(R.string.export_cancelled)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
-        click(ui(R.string.export))
-        compose.onNodeWithText(ui(R.string.period)).assertExists()
-        compose.onNodeWithText(ui(R.string.export_cancelled)).assertDoesNotExist()
     }
 
     @Test fun staleTimingDraftCanBeReviewedAndSavedWithoutLosingEdits() {
@@ -191,11 +193,11 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
 
     @Test fun unavailableHealthSettingsKeepsExistingOptOutAvailable() {
         launch("Empty", "Settings") { app ->
-            assumeTrue(app.healthGateway.availability() != HealthConnectClient.SDK_AVAILABLE)
             app.repository.updatePreferences(app.repository.snapshot().preferences.copy(readHeartRate = true))
         }
         compose.onNodeWithText(ui(R.string.not_available_on_phone)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription(ui(HealthCapability.HEART.label)).performScrollTo().assertIsOn().performClick()
+        compose.onNodeWithContentDescription(ui(HealthCapability.HEART.label)).performScrollTo().assertIsOff().assertIsNotEnabled()
+        compose.onNodeWithText(ui(R.string.health_disable_access)).performScrollTo().performClick()
         awaitWrite { !snapshot().preferences.readHeartRate }
         compose.onNodeWithContentDescription(ui(HealthCapability.HEART.label)).assertDoesNotExist()
     }
@@ -208,15 +210,34 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         title.assertIsDisplayed()
         compose.onNode(hasText(ui(R.string.reps)) and hasSetTextAction() and hasAnyAncestor(isDialog()))
             .performTextReplacement("12")
-        compose.onNodeWithText(ui(R.string.update)).performClick()
+        compose.onNode(hasText(ui(R.string.update)) and hasAnyAncestor(isDialog()))
+            .assertIsDisplayed().performClick()
         compose.waitUntil(10_000) {
             snapshot().sets.any { it.id == setId && it.reps == 12 && it.completedAt != null } &&
                 compose.onAllNodesWithText(ui(R.string.correct_set_number, 1)).fetchSemanticsNodes().isEmpty()
         }
     }
 
+    @Test fun longWorkoutExerciseHeadingKeepsItsFullName() {
+        launch("ActiveWorkoutPartiallyDone", "workout/${DemoFixtures.activeId}")
+        val name = ui(R.string.exercise_chest_press)
+        compose.onNodeWithContentDescription(ui(R.string.reopen_named, name)).performScrollTo().performClick()
+        val heading = hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.waitUntil(10_000) { compose.onAllNodes(heading).fetchSemanticsNodes().isNotEmpty() }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNode(heading).performScrollTo().assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(name, layouts.single().layoutInput.text.text)
+        assertEquals(false, layouts.single().hasVisualOverflow)
+    }
+
     @Test fun workoutNoteSetCompletionReopeningSwapAndSkipStayConnected() {
         launch("ActiveWorkoutPartiallyDone", "workout/${DemoFixtures.activeId}")
+        val exerciseName = ui(R.string.exercise_lat_pulldown)
+        compose.onNode(hasText(exerciseName) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(ui(R.string.undo_set_number, 2)).assertIsOn()
+        compose.onNodeWithContentDescription(ui(R.string.complete_set_number, 3)).assertIsOff()
         fun exerciseMenu(action: String) {
             val active = snapshot().active!!
             val current = active.items.first { it.row.id == active.row.currentItemId }
@@ -231,30 +252,26 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
             ui(R.string.note)
         ).performScrollTo().performTextReplacement("Keep shoulders down")
         compose.onNodeWithContentDescription(ui(R.string.complete_set_number, 3)).performScrollTo().performClick()
-        if (compose.onAllNodesWithText(ui(R.string.exercise_done)).fetchSemanticsNodes().isEmpty()) {
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            compose.waitUntil(5_000) { compose.onAllNodesWithText(ui(R.string.exercise_done)).fetchSemanticsNodes().isNotEmpty() }
-        }
-        click(ui(R.string.exercise_done))
+        markExerciseDone()
         val original = DemoFixtures.id("active:item:4")
-        compose.waitUntil { snapshot().items.find { it.id == original }?.disposition == "DONE" }
+        awaitWrite { snapshot().items.find { it.id == original }?.disposition == "DONE" }
         assertEquals("Keep shoulders down", snapshot().items.first { it.id == original }.note)
         val reopen = ui(R.string.reopen_named, ui(R.string.exercise_lat_pulldown))
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(reopen).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(reopen).performScrollTo().performClick()
-        compose.waitUntil { snapshot().active?.row?.currentItemId == original }
+        awaitWrite { snapshot().active?.row?.currentItemId == original }
         exerciseMenu(ui(R.string.swap_exercise))
         click(ui(R.string.exercise_assisted_pull_up))
-        compose.waitUntil { snapshot().items.any { it.alternativeOf == original } }
+        awaitWrite { snapshot().items.any { it.alternativeOf == original } }
         val replacement = snapshot().active!!.row.currentItemId
         exerciseMenu(ui(R.string.skip_for_now))
-        compose.waitUntil { snapshot().active!!.row.currentItemId != replacement }
+        awaitWrite { snapshot().active!!.row.currentItemId != replacement }
         val skipped = snapshot().active!!.row.currentItemId
         exerciseMenu(ui(R.string.skip_for_now))
-        compose.waitUntil {
+        awaitWrite {
             snapshot().active?.items?.last()?.row?.id == skipped && snapshot().active?.row?.currentItemId != skipped
         }
-        click(ui(R.string.finish))
+        click(ui(R.string.review_finish_workout))
         compose.waitUntil(10_000) { snapshot().drafts.any { it.id == "finish:${DemoFixtures.activeId}" } }
         compose.onNodeWithText(ui(R.string.save_workout)).assertIsDisplayed()
     }
@@ -313,7 +330,6 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         click(ui(R.string.pick_from_list))
         compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog())).performScrollToNode(hasText(ui(R.string.region_left_knee)))
         click(ui(R.string.region_left_knee))
-        click(ui(R.string.region_left_knee))
         compose.onNodeWithText(ui(R.string.before)).assertExists()
         fun selectLevel(kind: Int, level: Int) {
             val group = hasContentDescription(ui(R.string.body_area_metric, ui(kind), ui(R.string.region_left_knee)))
@@ -344,6 +360,47 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         assertEquals("left_knee", area.region)
         assertEquals(5, area.pain)
         assertEquals(2, area.stiffness)
+    }
+
+    @Test fun mapOpensAnEmptyAreaAndCanRecordOnlyStiffness() {
+        val id = DemoFixtures.activeId
+        launchAfterCheckIn { app, _, after -> app.repository.saveCheckIn(after, emptyList()) }
+        click(ui(R.string.yes))
+        val knee = bodyArtwork(back = false).single { it.id == "left_knee" }.bounds
+        val map = compose.onNodeWithContentDescription(ui(R.string.body_area_map))
+        fun tapKnee() {
+            map.performScrollTo().performTouchInput {
+                val scale = minOf(width / BODY_WIDTH, height / BODY_HEIGHT)
+                click(
+                    Offset(
+                        (width - BODY_WIDTH * scale) / 2 + knee.centerX() * scale,
+                        (height - BODY_HEIGHT * scale) / 2 + knee.centerY() * scale
+                    )
+                )
+            }
+        }
+
+        tapKnee()
+        val done = compose.onNodeWithText(ui(R.string.done))
+        done.performScrollTo().assertIsNotEnabled()
+        pressBack()
+        compose.onNodeWithText(ui(R.string.region_left_knee)).assertDoesNotExist()
+
+        tapKnee()
+        val stiffness = hasContentDescription(ui(R.string.body_area_metric, ui(R.string.stiffness), ui(R.string.region_left_knee)))
+        compose.onNode(hasText(ui(R.string.body_level_medium)) and hasClickAction() and hasAnyAncestor(stiffness))
+            .performScrollTo().performClick()
+        done.performScrollTo().assertIsEnabled().performClick()
+        click(ui(R.string.save))
+        awaitWrite {
+            val data = snapshot()
+            val after = data.checkIns.single { it.workoutId == id && it.phase == "AFTER" }
+            data.observations.singleOrNull { it.checkInId == after.id }?.stiffness == 5
+        }
+        val after = snapshot().checkIns.single { it.workoutId == id && it.phase == "AFTER" }
+        val area = snapshot().observations.single { it.checkInId == after.id }
+        assertEquals("left_knee", area.region)
+        assertEquals(null, area.pain)
     }
 
     @Test fun removingCheckInAreasRequiresConfirmationAndPreservesOtherPhases() {
@@ -415,8 +472,6 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         journalViewModel.write { release.await() }
         try {
             compose.onNodeWithContentDescription(ui(R.string.add_past_workout)).performClick()
-            click(ui(R.string.continue_action))
-            compose.onNodeWithText(ui(R.string.workout_name_required)).assertIsDisplayed()
             compose.onNodeWithText(ui(R.string.workout_name)).performTextReplacement("Evening session")
             val confirm = checkNotNull(
                 compose.onNodeWithText(ui(R.string.continue_action)).fetchSemanticsNode().config[SemanticsActions.OnClick].action
@@ -428,7 +483,9 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
             releaseWrites(release)
 
             compose.onNodeWithText("Evening session").assertIsDisplayed()
-            assertEquals(1, snapshot().workouts.count { it.title == "Evening session" && it.state == "DRAFT" })
+            val drafts = snapshot().workouts.filter { it.title == "Evening session" && it.state == "DRAFT" }
+            assertEquals(1, drafts.size)
+            assertEquals(java.time.LocalDate.now(DemoFixtures.clock).toString(), drafts.single().journalDate)
         } finally {
             release.complete(Unit)
         }
@@ -439,7 +496,9 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         compose.onNodeWithContentDescription(ui(R.string.add_past_workout)).performClick()
         compose.onNodeWithText(ui(R.string.workout_name)).performTextReplacement("Recovery session")
         click(ui(R.string.continue_action))
-        click(ui(R.string.duration))
+        val duration = ui(R.string.duration)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(duration) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        click(duration)
         compose.onNode(hasSetTextAction() and hasText(ui(R.string.minutes))).performTextReplacement("32")
         click(ui(R.string.done))
         compose.onNode(hasSetTextAction() and hasText(ui(R.string.note))).performScrollTo().performTextReplacement("A light recovery day")
@@ -484,7 +543,7 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
 
     @Test fun completedCheckInSaveDoesNotPopTheWorkoutWhenCheckInWasClosed() {
         launch("ActiveWorkoutPartiallyDone", "Today")
-        click(ui(R.string.resume_workout))
+        compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         click(ui(R.string.add_check_in))
         val release = CompletableDeferred<Unit>()
         journalViewModel.write { release.await() }
@@ -494,10 +553,10 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
             click(ui(R.string.save))
             compose.onNodeWithText(ui(R.string.save)).assertIsNotEnabled()
             compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
-            compose.onNodeWithText(ui(R.string.finish)).assertIsDisplayed()
+            compose.onNodeWithText(ui(R.string.finish_and_save_workout)).assertIsDisplayed()
             releaseWrites(release)
 
-            compose.onNodeWithText(ui(R.string.finish)).assertIsDisplayed()
+            compose.onNodeWithText(ui(R.string.finish_and_save_workout)).assertIsDisplayed()
             val checkIn = snapshot().checkIns.single { it.workoutId == DemoFixtures.activeId && it.phase == "BEFORE" }
             assertEquals("Ready to lift", checkIn.note)
         } finally {

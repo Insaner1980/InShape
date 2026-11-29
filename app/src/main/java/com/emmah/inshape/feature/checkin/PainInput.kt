@@ -63,13 +63,10 @@ internal fun ColumnScope.PainInput(
     var region by rememberSaveable(checkInId) { mutableStateOf<String?>(null) }
     val colors = InShapeTheme.colors
 
-    fun addArea(id: String) {
+    fun openArea(id: String) {
         if (saving) return
-        if (observations.any { it.region == id }) {
-            region = id
-        } else {
-            onChange(observations + BodyObservation(checkInId, id, BodyLevel.Mild.stored, BodyLevel.None.stored))
-        }
+        picker = false
+        region = id
     }
 
     Text(stringResource(R.string.pain_question), style = MaterialTheme.typography.titleMedium)
@@ -83,7 +80,8 @@ internal fun ColumnScope.PainInput(
             back =
                 it == 1
         })
-        BodyMap(back, observations, ::addArea)
+        val mapLabel = stringResource(R.string.body_area_map)
+        BodyMap(back, observations, ::openArea, Modifier.semantics { contentDescription = mapLabel })
         TextAction(stringResource(R.string.pick_from_list), { picker = true }, icon = Icons.AutoMirrored.Outlined.List, enabled = !saving)
         for (row in observations) {
             val label = stringResource(bodyRegionLabel(row.region))
@@ -100,7 +98,7 @@ internal fun ColumnScope.PainInput(
                         }, enabled = !saving)
                     },
                     enabled = !saving,
-                    onClick = { region = row.region }
+                    onClick = { openArea(row.region) }
                 )
             }
         }
@@ -115,12 +113,31 @@ internal fun ColumnScope.PainInput(
             LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding()) {
                 itemsIndexed(bodyRegions, key = { _, area -> area.id }) { index, area ->
                     if (index > 0) HorizontalDivider(color = colors.divider)
-                    ListRow(stringResource(bodyRegionLabel(area.id)), onClick = {
-                        addArea(area.id)
-                        picker = false
-                    }, showChevron = false)
+                    ListRow(stringResource(bodyRegionLabel(area.id)), onClick = { openArea(area.id) }, showChevron = false)
                 }
             }
+        }
+    } else {
+        region?.let { id ->
+            val existing = observations.find { it.region == id }
+            PainAreaEditor(
+                existing ?: BodyObservation(checkInId, id),
+                previous.find { it.region == id },
+                id in legacyNoteRegions,
+                existing != null,
+                saving,
+                onClose = { region = null },
+                onAccept = { updated ->
+                    if (!saving) {
+                        if (existing == null) {
+                            onChange(observations + updated)
+                        } else if (updated != existing) {
+                            onChange(observations.map { if (it.region == id) updated else it })
+                        }
+                        region = null
+                    }
+                }
+            )
         }
     }
     if (clearAreas) {
@@ -138,18 +155,6 @@ internal fun ColumnScope.PainInput(
                 clearAreas = false
             },
             onDismiss = { clearAreas = false }
-        )
-    }
-    observations.find { it.region == region }?.let { row ->
-        PainAreaEditor(
-            row,
-            previous.find { it.region == row.region },
-            row.region in legacyNoteRegions,
-            saving,
-            onClose = { region = null },
-            onReplace = { updated ->
-                if (!saving) onChange(observations.map { if (it.region == updated.region) updated else it })
-            }
         )
     }
 }
@@ -182,9 +187,7 @@ private fun PainAreaSummary(row: BodyObservation) {
     Text(
         summary,
         style = MaterialTheme.typography.bodySmall,
-        color = colors.textSecondary,
-        maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        color = colors.textSecondary
     )
 }
 
@@ -193,19 +196,23 @@ private fun PainAreaEditor(
     row: BodyObservation,
     previous: BodyObservation?,
     hasLegacyNote: Boolean,
+    existing: Boolean,
     saving: Boolean,
     onClose: () -> Unit,
-    onReplace: (BodyObservation) -> Unit
+    onAccept: (BodyObservation) -> Unit
 ) {
     val colors = InShapeTheme.colors
+    var pain by rememberSaveable(row.checkInId, row.region) { mutableStateOf(row.pain) }
+    var stiffness by rememberSaveable(row.checkInId, row.region) { mutableStateOf(row.stiffness) }
+    var note by rememberSaveable(row.checkInId, row.region) { mutableStateOf(row.note) }
     ScrollableEditorSheet(stringResource(bodyRegionLabel(row.region)), onClose) {
-        for ((metric, value) in listOf(R.string.pain to row.pain, R.string.stiffness to row.stiffness)) {
+        for ((metric, value) in listOf(R.string.pain to pain, R.string.stiffness to stiffness)) {
             val label = stringResource(metric)
             val description = stringResource(R.string.body_area_metric, label, stringResource(bodyRegionLabel(row.region)))
             Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             SegmentedControl(BodyLevel.entries.map { stringResource(it.label) }, BodyLevel.entries.indexOf(bodyLevelOf(value)), {
                 val level = BodyLevel.entries[it].stored
-                onReplace(if (metric == R.string.pain) row.copy(pain = level) else row.copy(stiffness = level))
+                if (metric == R.string.pain) pain = level else stiffness = level
             }, modifier = Modifier.semantics { contentDescription = description })
         }
         previous?.let {
@@ -213,8 +220,13 @@ private fun PainAreaEditor(
             BodyLevelPills(it.pain, it.stiffness)
         }
         if (hasLegacyNote) {
-            TextField(row.note, stringResource(R.string.body_area_note), { onReplace(row.copy(note = it)) }, enabled = !saving)
+            TextField(note, stringResource(R.string.body_area_note), { note = it }, enabled = !saving)
         }
-        PrimaryButton(stringResource(R.string.done), onClose, Modifier.fillMaxWidth())
+        PrimaryButton(
+            stringResource(R.string.done),
+            { onAccept(row.copy(pain = pain, stiffness = stiffness, note = note)) },
+            Modifier.fillMaxWidth(),
+            enabled = !saving && (existing || pain != null || stiffness != null)
+        )
     }
 }

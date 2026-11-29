@@ -85,6 +85,24 @@ class ReminderReconcileTest {
         }
     }
 
+    @Test fun packageUpdateDeliversTodaysPendingReminderOnlyOnce() = runBlocking {
+        val scheduler = ReminderScheduler(context)
+        try {
+            scheduler.reconcile(now = monday) { settings }
+            val pending = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent.data!!.schemeSpecificPart
+            val afterScheduledTime = monday.plusHours(1).plusMinutes(2)
+            scheduler.reconcile(reschedule = true, now = afterScheduledTime) { settings }
+            assertEquals(41, notifications.activeNotifications.single().id)
+            assertEquals(monday.plusWeeks(1).plusHours(1).toInstant().toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+            notifications.cancel(41)
+            scheduler.reconcile(pending, now = afterScheduledTime) { settings }
+            scheduler.reconcile(reschedule = true, now = afterScheduledTime) { settings }
+            assertTrue(notifications.activeNotifications.isEmpty())
+        } finally {
+            scheduler.cancel()
+        }
+    }
+
     @Test fun concurrentSchedulersReadPreferencesInApplicationOrder() = runBlocking {
         val first = ReminderScheduler(context)
         val second = ReminderScheduler(context)
@@ -107,5 +125,17 @@ class ReminderReconcileTest {
         latest.join()
         assertEquals(1, alarms.scheduledAlarms.size)
         second.cancel()
+    }
+
+    @Test fun reschedulingOnAnotherDaySkipsTheExpiredReminder() = runBlocking {
+        val scheduler = ReminderScheduler(context)
+        try {
+            scheduler.reconcile(now = monday) { settings }
+            scheduler.reconcile(reschedule = true, now = monday.plusDays(1)) { settings }
+            assertTrue(notifications.activeNotifications.isEmpty())
+            assertEquals(monday.plusWeeks(1).plusHours(1).toInstant().toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+        } finally {
+            scheduler.cancel()
+        }
     }
 }

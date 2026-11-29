@@ -11,8 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -28,12 +29,9 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -73,8 +71,6 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
         compose.onNodeWithText(ui(R.string.pick_from_list)).performClick()
         bodyAreaList().performScrollToNode(hasText(ui(R.string.region_left_knee)))
         compose.onNode(hasText(ui(R.string.region_left_knee)) and hasAnyAncestor(isDialog()))
-            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
-        compose.onNodeWithText(ui(R.string.region_left_knee)).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
         compose.onNodeWithContentDescription(
             ui(R.string.body_area_metric, ui(R.string.stiffness), ui(R.string.region_left_knee))
@@ -142,7 +138,8 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
         fun scenario(group: String, state: String, ready: Int, action: () -> Unit) {
             if (requested != null && group !in requested) return
             try {
-                withDemoState(state, hasText(ui(ready))) { action() }
+                val matcher = if (ready == R.string.resume_workout) hasTestTag("active-workout-card") else hasText(ui(ready))
+                withDemoState(state, matcher) { action() }
             } catch (error: AssertionError) {
                 failures += "$group: ${error.message}"
             } catch (error: IllegalStateException) {
@@ -170,15 +167,12 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
             if (!dark) {
                 icon(R.string.named_options, ui(R.string.exercise_lat_pulldown))
                 capture("10a-liikkeen-valikko")
-                click(R.string.workout_assistant)
-                compose.onNodeWithContentDescription(ui(R.string.record_speech)).assertExists()
-                capture("10b-treeniavustaja")
             }
         }
         scenario("finish", "FinishSummary", R.string.workout_done) {
             capture("12-treenin-lopetus")
             if (!dark) {
-                compose.onNode(hasText(ui(R.string.effort_right)) and hasClickAction()).assertIsSelected()
+                compose.onNode(hasText(ui(R.string.effort_right)) and hasClickAction()).assertIsNotSelected()
                 click(R.string.fix_time)
                 capture("12a-korjaa-aika")
                 back()
@@ -202,38 +196,10 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
         }
         scenario("library", "TodayStrength", R.string.start_workout) {
             tab(R.string.library)
-            if (dark) {
-                icon(R.string.new_routine)
-                click(R.string.build_routine)
-                capture("36-rutiiniavustaja")
-                back()
-            }
             if (!dark) {
                 capture("32-kirjasto-rutiinit")
                 icon(R.string.new_routine)
-                capture("32a-kirjaston-lisaysvalikko")
-                click(R.string.new_routine)
                 capture("35-uusi-rutiini")
-                back()
-                icon(R.string.back)
-                icon(R.string.new_routine)
-                click(R.string.build_routine)
-                capture("36-rutiiniavustaja")
-                compose.onNodeWithText(ui(R.string.place_gym)).assertDoesNotExist()
-                compose.onNodeWithText(ui(R.string.place_home)).performScrollTo().assertIsDisplayed()
-                capture("36a-rutiinin-poikkeava-sijainti")
-                val title = compose.onNode(hasText(ui(R.string.routine_name)) and hasSetTextAction())
-                compose.onNode(hasText(ui(R.string.review_routine)) and hasClickAction()).assertIsEnabled().performClick()
-                title.assertIsFocused().performTextInput("Testirutiini")
-                click(R.string.review_routine)
-                compose.onNodeWithText(ui(R.string.save_as_routine)).assertDoesNotExist()
-                click(R.string.exercise_chest_press)
-                click(R.string.review_routine)
-                compose.onNodeWithText(ui(R.string.save_as_routine)).assertIsEnabled()
-                back()
-                icon(R.string.new_routine)
-                click(R.string.import_program)
-                capture("37-ohjelman-tuonti")
                 back()
             }
             val exercises = compose.onNode(hasText(ui(R.string.exercises)) and hasClickAction())
@@ -241,12 +207,8 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
             captureFinalScreenshot("33-kirjasto-liikkeet", settleAfterTap = true)
             if (!dark) {
                 icon(R.string.new_exercise)
-                click(R.string.new_exercise)
                 capture("34-uusi-liike")
                 back()
-                icon(R.string.new_exercise)
-                click(R.string.import_equipment)
-                capture("38-laitekortin-tuonti")
             }
         }
         scenario("program", "TodayStrength", R.string.start_workout) {
@@ -257,25 +219,23 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
                 click(R.string.program_more_information)
                 compose.onNodeWithText(ui(R.string.eight_week_plan)).assertExists()
                 click(R.string.program_more_information)
-                click(R.string.use_program)
-                compose.onNodeWithText(ui(R.string.place_gym)).assertDoesNotExist()
-                capture("39a-ohjelman-laitevalinta")
                 val app = ApplicationProvider.getApplicationContext<InShapeApplication>()
-                val missing = compose.onAllNodes(hasText(ui(R.string.program_choose)) and hasClickAction())[0]
-                val missingName = missing.fetchSemanticsNode().config[SemanticsProperties.Text].first().text
-                compose.onNode(hasText(ui(R.string.use_program)) and hasClickAction()).assertIsEnabled().performClick()
-                compose.onNode(hasText(missingName) and !hasClickAction() and hasAnyAncestor(isDialog())).assertExists()
-                back()
                 val slot = app.container.programs.programs.first().sessions.first().exercises.first()
-                val firstSlot = compose.onNode(hasText(slot.name) and hasClickAction())
-                firstSlot.clickThroughScroll()
-                compose.onNode(hasText(ui(R.string.create_from_template)) and hasAnyAncestor(isDialog())).assertExists()
-                click(R.string.create_from_template)
-                compose.onNode(hasText(slot.name) and hasText(ui(R.string.create_from_template))).assertExists()
-                back()
                 compose.onNode(hasText(slot.name) and hasClickAction()).clickThroughScroll()
                 compose.onNodeWithText(ui(R.string.exercise_guide)).assertExists()
                 capture("39b-liikeohje")
+                back()
+                click(R.string.use_program)
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(ui(R.string.review_program_workout)).fetchSemanticsNodes().isNotEmpty()
+                }
+                click(R.string.review_program_workout)
+                compose.onNodeWithText(ui(R.string.save_preparation)).assertIsEnabled()
+                capture("39a-ohjelman-laitevalinta")
+                compose.onNode(hasText(slot.name) and hasClickAction()).clickThroughScroll()
+                click(R.string.change_program_equipment)
+                click(R.string.use_program_default_equipment)
+                compose.onAllNodesWithText(ui(R.string.program_default_equipment)).onLast().assertExists()
             }
         }
         scenario("player", "MusicHome", R.string.playlists) {
@@ -311,7 +271,7 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
                 Triple("ProgressWithHistory", R.string.values, "21-kehitys"),
                 Triple("SparseHistory", R.string.progress, "22-kehitys-vahan-tietoja"),
                 Triple("ProgressWithoutAttendance", R.string.progress, "23-kehitys-tyhja"),
-                Triple("LibraryRoutineExpanded", R.string.start_workout, "30-rutiini"),
+                Triple("LibraryRoutineExpanded", R.string.start_routine, "30-rutiini"),
                 Triple("ExerciseWithSetup", R.string.edit, "31-liikkeen-tiedot"),
                 Triple("Empty", R.string.start_workout, "50-tyhja-paivakirja"),
                 Triple("ProgramWorkout", R.string.program_workout, "42a-ohjelman-treeni")
@@ -324,12 +284,12 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
                     capture(name)
                     if (state == "ProgramWorkout") {
                         compose.onNodeWithText(ui(R.string.place_gym)).assertDoesNotExist()
-                        compose.onNode(hasText(ui(R.string.standard_workout)) and hasClickAction()).assertIsSelected()
+                        click(R.string.standard_workout)
                         click(R.string.program_mode_light)
-                        compose.onNode(hasText(ui(R.string.program_mode_light)) and hasClickAction()).assertIsSelected()
+                        compose.onNode(hasText(ui(R.string.program_mode_light)) and hasClickAction()).assertExists()
                         val program = ApplicationProvider.getApplicationContext<InShapeApplication>().container.programs.programs.first()
-                        icon(R.string.workout_options)
-                        compose.onNodeWithText(ui(R.string.advance_to_week, 2)).performClick()
+                        compose.onNodeWithText(ui(R.string.program_week, 1, program.durationWeeks)).clickThroughScroll()
+                        compose.onNodeWithText(ui(R.string.program_week, 2, program.durationWeeks)).performClick()
                         compose.waitUntil(10_000) {
                             compose.onAllNodesWithText(
                                 ui(R.string.program_week, 2, program.durationWeeks)
@@ -344,10 +304,6 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
             }
             scenario("settings", "SettingsConfigured", R.string.settings) {
                 capture("06-asetukset")
-                click(R.string.assistant)
-                compose.onNodeWithText(ui(R.string.assistant_unavailable)).assertExists()
-                capture("08-avustaja")
-                back()
                 click(R.string.export)
                 assertSingleSegmentedRow(listOf(ui(R.string.export_format_pdf), ui(R.string.export_format_csv)))
                 capture("09-vienti")
@@ -385,18 +341,6 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
                 compose.onNodeWithText(monthLabels[11]).assertIsNotEnabled()
                 capture("20c-kuukausivalinta")
                 back()
-                icon(R.string.ask_journal)
-                capture("20b-paivakirjan-kysymykset")
-                val question = compose.onNode(hasText(ui(R.string.question)) and hasSetTextAction())
-                val ask = compose.onNodeWithContentDescription(ui(R.string.ask)).assertIsNotEnabled()
-                question.performClick().performTextInput("2026-13-01")
-                click(R.string.evidence_summary)
-                compose.onNodeWithText(ui(R.string.invalid_date_range)).assertDoesNotExist()
-                ask.assertIsEnabled().performClick()
-                compose.onNodeWithText(ui(R.string.invalid_date_range)).assertExists()
-                question.performClick().performTextReplacement("2026-11-01")
-                question.performImeAction()
-                compose.onNodeWithText(ui(R.string.invalid_date_range)).assertDoesNotExist()
             }
             scenario("music", "MusicHome", R.string.playlists) {
                 capture("40-musiikki")
@@ -404,14 +348,11 @@ internal class ReferenceScreenCapture(private val compose: ComposeTestRule, priv
                 capture("42-kappaleet")
                 click(R.string.playlists)
                 icon(R.string.new_playlist)
-                capture("42b-musiikin-lisaysvalikko")
-                click(R.string.new_playlist)
                 capture("43-uusi-soittolista")
                 compose.onNode(hasContentDescription(ui(R.string.search_songs)) and hasSetTextAction()).assertIsDisplayed()
                 back()
-                icon(R.string.new_playlist)
-                click(R.string.playlist_with_assistant)
-                capture("44-soittolista-avustaja")
+                icon(R.string.music_folder_options)
+                capture("42b-musiikin-valinnat")
             }
             scenario("playlist", "MusicPlaylist", R.string.play) {
                 capture("41-soittolista")

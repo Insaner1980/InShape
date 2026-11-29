@@ -1,6 +1,7 @@
 package com.emmah.inshape.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -32,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -75,8 +79,38 @@ fun Pill(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScreenTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun ScreenTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, grouped: Boolean = false) {
     val colors = InShapeTheme.colors
+    if (grouped) {
+        Surface(
+            modifier.fillMaxWidth(),
+            shape = InShapeShapes.field,
+            color = colors.surface,
+            border = BorderStroke(Dimens.line, colors.divider)
+        ) {
+            Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                options.forEachIndexed { index, label ->
+                    val active = selected == index
+                    Box(
+                        Modifier.weight(1f).heightIn(min = Dimens.touch)
+                            .clip(InShapeShapes.field)
+                            .background(if (active) colors.ink else Color.Transparent)
+                            .selectable(active, role = Role.Tab, onClick = { onSelect(index) })
+                            .padding(horizontal = Dimens.innerTiny, vertical = Dimens.innerSmall),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (active) colors.onInk else colors.text,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     SecondaryTabRow(
         selectedTabIndex = selected,
         modifier = modifier,
@@ -86,7 +120,7 @@ fun ScreenTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             TabRowDefaults.SecondaryIndicator(
                 Modifier.tabIndicatorOffset(selected, matchContentSize = false),
                 height = Dimens.tabIndicator,
-                color = colors.ink
+                color = colors.currentSet
             )
         },
         divider = { HorizontalDivider(thickness = Dimens.line, color = colors.divider) }
@@ -200,8 +234,6 @@ fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Un
                                 Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center,
                                 style = labelStyle,
-                                maxLines = 1,
-                                softWrap = false,
                                 color = if (selected ==
                                     index
                                 ) {
@@ -323,7 +355,7 @@ fun ProgressSegments(
                     when (state) {
                         ProgressState.Done -> colors.ink
                         ProgressState.Current -> colors.textTertiary
-                        ProgressState.Pending -> colors.surface
+                        ProgressState.Pending -> colors.surfaceStrong
                     }
                 },
                 border = if (onDarkSurface && state == ProgressState.Pending) {

@@ -54,10 +54,25 @@ val AppTypography = Typography(
     labelSmall = caption
 )
 
+private val Anton = FontFamily(Font(R.font.anton_regular))
+
+private fun display(size: Int, height: Int) = TextStyle(
+    fontFamily = Anton,
+    fontSize = size.sp,
+    lineHeight = height.sp
+)
+
 object InShapeType {
-    val todayTitle = style(27, 34, FontWeight.SemiBold, -.02f)
-    val workoutClock = numericTitle
-    val workoutClockCompact = caption.copy(fontFeatureSettings = "tnum")
+    val pageHeading = display(32, 40)
+    val warmHeading = display(36, 44)
+    val warmSection = display(24, 30)
+    val featuredRow = display(22, 28)
+    val progressValue = display(48, 54)
+    val workoutValue = display(32, 40).copy(fontFeatureSettings = "tnum")
+    val recordedValue = display(22, 30)
+    val previousValue = display(24, 32)
+    val summaryValue = display(40, 48)
+    val workoutClock = caption.copy(fontFeatureSettings = "tnum")
     val setValue = numericTitle
     val numeric = body.copy(fontFeatureSettings = "tnum")
     val nav = style(12, 16)

@@ -8,8 +8,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -87,6 +90,24 @@ class MusicUiTest {
     }
 
     @Test
+    fun plusOpensTheSamePlaylistEditorFromBothTabs() {
+        launch("MusicHome")
+        waitForText("Yöajo")
+        repeat(2) { tab ->
+            if (tab == 1) compose.onNodeWithText(ui(R.string.songs)).performClick()
+            compose.onNodeWithContentDescription(ui(R.string.new_playlist)).performClick()
+            compose.onNodeWithText(ui(R.string.create_playlist)).assertIsDisplayed()
+            compose.onNode(hasContentDescription(ui(R.string.back)) and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithText(ui(R.string.create_playlist)).assertDoesNotExist()
+        }
+        assertTrue(container.music.catalog.value.playlists.isEmpty())
+
+        compose.onNodeWithContentDescription(ui(R.string.music_folder_options)).performClick()
+        compose.onNodeWithText(ui(R.string.choose_folder)).assertIsDisplayed()
+        compose.onNodeWithText("Soittolista avustajalla").assertDoesNotExist()
+    }
+
+    @Test
     fun playlistBodyOpensDetailAndPlayButtonStaysOnHome() {
         launch("MusicHome")
         waitForText("Yöajo")
@@ -125,17 +146,14 @@ class MusicUiTest {
         waitForText("Yöajo")
         compose.onNodeWithContentDescription(ui(R.string.play_named, "Yöajo")).performClick()
         compose.onNodeWithText("Illan jälkeen").performClick()
-        compose.onNodeWithText(ui(R.string.now_playing)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(ui(R.string.pause)).performScrollTo().performClick()
+        pauseFromNowPlaying()
         compose.onNodeWithContentDescription(ui(R.string.seek)).performSemanticsAction(SemanticsActions.SetProgress) { seek ->
             check(seek(0.5f))
         }
         compose.onNodeWithText("1:51").assertIsDisplayed()
         compose.onNodeWithContentDescription(ui(R.string.play)).performClick()
         compose.onNodeWithContentDescription(ui(R.string.pause)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(ui(R.string.next_song)).performClick()
-        compose.onNode(hasText("Tunnelinäkö") and !hasClickAction()).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
+        skipToNextSongAndGoBack()
         compose.onNodeWithText("Yöajo").assertIsDisplayed()
         compose.onNodeWithText("Tunnelinäkö").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription(ui(R.string.pause)).performScrollTo().performClick()
@@ -145,21 +163,53 @@ class MusicUiTest {
     }
 
     @Test
+    fun closingPausedMiniPlayerRemovesItUntilMusicStartsAgain() {
+        launch("MusicHome")
+        waitForText("Yöajo")
+        val playPlaylist = ui(R.string.play_named, "Yöajo")
+        val close = compose.onNodeWithContentDescription(ui(R.string.close_mini_player))
+        compose.onNodeWithContentDescription(playPlaylist).performClick()
+        compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
+
+        compose.onNodeWithContentDescription(ui(R.string.pause)).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(ui(R.string.play)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(ui(R.string.next_song)).assertIsDisplayed()
+        close.assertIsDisplayed().performClick()
+        compose.onNodeWithText("Illan jälkeen").assertDoesNotExist()
+
+        compose.onNode(hasText(ui(R.string.history)) and selected).performClick()
+        close.assertDoesNotExist()
+        compose.onNode(hasText(ui(R.string.today)) and selected).performClick()
+        compose.onNodeWithContentDescription(ui(R.string.music)).performClick()
+        compose.onNodeWithContentDescription(playPlaylist).performClick()
+        close.assertIsDisplayed()
+        compose.onNodeWithText("Illan jälkeen").assertIsDisplayed()
+    }
+
+    @Test
     fun workoutHeaderOpensNowPlayingAndPreservesTheCurrentExercise() {
         launch("WorkoutWithMusic")
         val current = ui(R.string.exercise_lat_pulldown)
         waitForText(current)
         compose.onNodeWithText("Illan jälkeen").assertDoesNotExist()
         compose.onNodeWithContentDescription(ui(R.string.now_playing)).performClick()
+        pauseFromNowPlaying()
+        compose.onNodeWithContentDescription(ui(R.string.play)).performClick()
+        skipToNextSongAndGoBack()
+        compose.onNodeWithText("Tunnelinäkö").assertDoesNotExist()
+        compose.onNode(hasText(current) and hasClickAction()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(ui(R.string.exercise_done)).assertIsDisplayed()
+    }
+
+    private fun pauseFromNowPlaying() {
         compose.onNodeWithText(ui(R.string.now_playing)).assertIsDisplayed()
         compose.onNodeWithContentDescription(ui(R.string.pause)).performScrollTo().performClick()
-        compose.onNodeWithContentDescription(ui(R.string.play)).performClick()
+    }
+
+    private fun skipToNextSongAndGoBack() {
         compose.onNodeWithContentDescription(ui(R.string.next_song)).performClick()
         compose.onNode(hasText("Tunnelinäkö") and !hasClickAction()).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
-        compose.onNodeWithText("Tunnelinäkö").assertDoesNotExist()
-        compose.onNodeWithText(current).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(ui(R.string.exercise_done)).assertIsDisplayed()
     }
 
     @Test

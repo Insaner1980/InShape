@@ -3,6 +3,8 @@
 
 package com.emmah.inshape.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -37,7 +40,6 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextOverflow
 import com.emmah.inshape.R
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
@@ -51,9 +53,16 @@ class ListCardScope {
 }
 
 @Composable
-fun ListCard(modifier: Modifier = Modifier, content: ListCardScope.() -> Unit) {
+fun ListCard(modifier: Modifier = Modifier, grouped: Boolean = false, content: ListCardScope.() -> Unit) {
     val rows: List<@Composable () -> Unit> = ListCardScope().apply(content).items
-    Column(modifier.fillMaxWidth()) {
+    val colors = InShapeTheme.colors
+    val shape = InShapeShapes.panel
+    val panel = if (grouped) {
+        Modifier.clip(shape).background(colors.surface).border(Dimens.line, colors.divider, shape)
+    } else {
+        Modifier
+    }
+    Column(modifier.fillMaxWidth().then(panel)) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = InShapeTheme.colors.divider)
             row()
@@ -76,7 +85,8 @@ fun ListRow(
     trailingValue: (@Composable () -> Unit)? = null,
     showChevron: Boolean = trailing == null && trailingValue == null && onClick != null,
     details: (@Composable () -> Unit)? = null,
-    titleColor: Color = Color.Unspecified
+    titleColor: Color = Color.Unspecified,
+    grouped: Boolean = false
 ) {
     val large = LocalDensity.current.fontScale >= 1.3f
     val rowModifier = modifier.fillMaxWidth().heightIn(
@@ -97,7 +107,7 @@ fun ListRow(
                 Modifier.clickable(enabled = enabled, onClick = onClick)
             }
         )
-        .padding(vertical = Dimens.rowPadding)
+        .padding(horizontal = if (grouped) Dimens.inner else Dimens.zero, vertical = Dimens.rowPadding)
     Row(
         rowModifier,
         verticalAlignment = Alignment.Top,
@@ -110,9 +120,7 @@ fun ListRow(
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = InShapeTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = InShapeTheme.colors.textSecondary
                 )
             }
             details?.invoke()

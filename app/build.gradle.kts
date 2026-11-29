@@ -35,7 +35,7 @@ android {
         debug {
             if (providers.gradleProperty("assistantTestInstall").orNull == "true") {
                 applicationIdSuffix = ".assistanttest"
-                manifestPlaceholders["inShapeLabel"] = "InShape Assistant Test"
+                manifestPlaceholders["inShapeLabel"] = "InShape Test"
             }
             enableUnitTestCoverage = true
             enableAndroidTestCoverage = providers.gradleProperty("sonarDeviceCoverage").orNull == "true"
@@ -160,7 +160,6 @@ dependencies {
     implementation(libs.room.ktx)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.okhttp)
     ksp(libs.room.compiler)
     implementation(libs.serialization)
     implementation(libs.coroutines)

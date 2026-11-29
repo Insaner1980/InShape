@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
@@ -42,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -75,7 +80,6 @@ import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.StartSource
 import com.emmah.inshape.feature.checkin.CheckInScreen
 import com.emmah.inshape.feature.history.HistoryScreen
-import com.emmah.inshape.feature.history.WorkoutDetailMenu
 import com.emmah.inshape.feature.history.WorkoutDetailScreen
 import com.emmah.inshape.feature.library.ExerciseEditor
 import com.emmah.inshape.feature.library.ExerciseScreen
@@ -90,7 +94,11 @@ import com.emmah.inshape.feature.music.NowPlaying
 import com.emmah.inshape.feature.music.PlaylistDetail
 import com.emmah.inshape.feature.music.rememberMusicPlayback
 import com.emmah.inshape.feature.program.ProgramDayEditor
+import com.emmah.inshape.feature.program.ProgramVisit
+import com.emmah.inshape.feature.program.TrainingProgram
+import com.emmah.inshape.feature.program.defaultExerciseId
 import com.emmah.inshape.feature.program.localExerciseId
+import com.emmah.inshape.feature.program.slotsFor
 import com.emmah.inshape.feature.settings.SettingsScreen
 import com.emmah.inshape.feature.today.TodayNavigation
 import com.emmah.inshape.feature.today.TodayScreen
@@ -107,6 +115,7 @@ import com.emmah.inshape.ui.theme.InShapeType
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val NOW_PLAYING_ROUTE = "music-now-playing"
 
@@ -124,6 +133,7 @@ fun AppNavigation(
     initialRoute: String = "Today",
     musicFixture: MusicCatalog? = null,
     initialMusic: List<MusicTrack> = emptyList(),
+    entryWorkoutId: String? = null,
     vm: JournalViewModel = viewModel(
         factory = remember(container) { viewModelFactory { initializer { JournalViewModel(container) } } }
     )
@@ -175,18 +185,13 @@ fun AppNavigation(
             today = LocalDate.now(container.clock)
         }
     }
-    val requestWorkoutNotification = rememberWorkoutNotificationRequest(container)
     fun start(source: StartSource) {
         vm.write {
-            val id = startWorkout(source)
-            requestWorkoutNotification()
-            nav.navigate("workout/$id") {
-                launchSingleTop =
-                    true
-            }
+            startWorkout(source)
+            if (nav.currentDestination?.route != "Today") nav.showToday()
         }
     }
-    HandleEntryAction(entryAction, data, nav, ::start, consumeEntry)
+    HandleEntryAction(entryAction, entryWorkoutId, data, nav, ::start, consumeEntry)
     fun exercise(id: String, item: String) {
         nav.navigate(
             if (id ==
@@ -204,7 +209,7 @@ fun AppNavigation(
         modifier = modifier,
         topBar = {
             if (hasNavigationHeader) {
-                NavigationHeader(route, workoutId ?: entry?.arguments?.getString("kind")) { nav.popBackStack() }
+                NavigationHeader(route, workoutId) { nav.popBackStack() }
             }
         },
         bottomBar = {
@@ -226,23 +231,15 @@ fun AppNavigation(
             ) {
                 NavHost(nav, initialRoute, Modifier.padding(padding).consumeWindowInsets(padding)) {
                     journalDestinations(state, today, vm, container, nav, ::start, ::exercise)
-                    musicDestinations(container, nav, playback, musicFixture, state)
+                    musicDestinations(container, nav, playback, musicFixture)
                     composable("Settings") {
-                        SettingsScreen(state, vm, onAssistant = { nav.navigate("AssistantSettings") }) { nav.navigate("Export") }
-                    }
-                    composable("AssistantSettings") {
-                        com.emmah.inshape.feature.assistant.AssistantSettings(
-                            container.assistantCredentials,
-                            container.assistant,
-                            vm,
-                            state.assistantMemories
-                        )
+                        SettingsScreen(state, vm) { nav.navigate("Export") }
                     }
                     composable("Export") { com.emmah.inshape.transfer.ExportScreen(state, vm) }
                     libraryEditors(state, vm, nav, ::start, ::exercise)
                     activeWorkoutDestination(state, vm, nav, playback, ::exercise)
                     finishDestinations(state, vm, nav)
-                    workoutHistoryDestinations(state, vm, nav, ::start, ::exercise)
+                    workoutHistoryDestinations(state, vm, nav, ::start)
                 }
             }
         }
@@ -295,6 +292,7 @@ private fun rememberWorkoutNotificationRequest(container: AppContainer): () -> U
 @Composable
 private fun HandleEntryAction(
     entryAction: Pair<String, Long>?,
+    workoutId: String?,
     data: JournalSnapshot?,
     nav: NavHostController,
     start: (StartSource) -> Unit,
@@ -310,8 +308,8 @@ private fun HandleEntryAction(
 
                 MainActivity.OPEN_WORKOUT, MainActivity.OPEN_FINISH -> {
                     val active = latestData?.active
-                    if (active == null) {
-                        nav.navigate("Today") { launchSingleTop = true }
+                    if (active == null || (workoutId != null && active.row.id != workoutId)) {
+                        nav.showToday()
                     } else {
                         nav.navigate("workout/${active.row.id}") { launchSingleTop = true }
                         if (entryAction.first ==
@@ -353,41 +351,15 @@ private fun NavigationHeader(route: String, workoutId: String?, onBack: () -> Un
 
         route == "Settings" -> stringResource(R.string.settings)
 
-        route == "AssistantSettings" -> stringResource(R.string.assistant)
-
         route == "Export" -> stringResource(R.string.export)
-
-        route == "guide/{key}?program={program}&day={day}" -> stringResource(R.string.exercise_guide)
-
-        route.startsWith("journal-questions") -> stringResource(R.string.ask_journal)
-
-        route.startsWith("routine-proposal") -> stringResource(if (workoutId == "new") R.string.build_routine else R.string.adapt_workout)
-
-        route.startsWith("assistant-import") -> stringResource(
-            if (workoutId ==
-                "equipment"
-            ) {
-                R.string.import_equipment
-            } else {
-                R.string.import_program
-            }
-        )
-
-        route.startsWith("playlist-assistant") -> stringResource(
-            if (workoutId ==
-                "new"
-            ) {
-                R.string.playlist_assistant
-            } else {
-                R.string.edit_playlist
-            }
-        )
-
-        route.startsWith("track-energy") -> stringResource(R.string.track_energy)
 
         else -> ""
     }
-    PushedHeader(onBack = onBack, title = title)
+    PushedHeader(
+        onBack = onBack,
+        title = title,
+        displayTitle = route == "Settings"
+    )
 }
 
 @Composable
@@ -405,6 +377,7 @@ private fun NavigationBottomBar(
             Icons.Outlined.CalendarMonth,
             Icons.Outlined.FitnessCenter
         )
+    val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.CalendarMonth, Icons.Filled.FitnessCenter)
     Column(if (selectedTab == null) Modifier.navigationBarsPadding() else Modifier) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             MiniPlayer(
@@ -423,7 +396,7 @@ private fun NavigationBottomBar(
                 modifier = Modifier.heightIn(
                     min = if (largeText) Dimens.navBarLarge else Dimens.navBar
                 ),
-                containerColor = InShapeTheme.colors.background,
+                containerColor = InShapeTheme.colors.surface,
                 tonalElevation = Dimens.zero
             ) {
                 mainTabs.forEachIndexed { i, tab ->
@@ -438,7 +411,8 @@ private fun NavigationBottomBar(
                                 }
                             }
                         },
-                        icon = { Icon(icons[i], null) },
+                        icon = { Icon(if (selectedTab == tab) selectedIcons[i] else icons[i], null) },
+                        alwaysShowLabel = true,
                         label = {
                             Text(
                                 stringResource(labels[i]),
@@ -470,7 +444,7 @@ private fun JournalLoading(hasSnapshotFailure: Boolean, retry: () -> Unit, modif
         contentAlignment = Alignment.Center
     ) {
         if (hasSnapshotFailure) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                 Text(stringResource(R.string.load_journal_failed))
                 OutlineButton(stringResource(R.string.retry), retry)
             }
@@ -489,12 +463,16 @@ private fun NavGraphBuilder.journalDestinations(
     start: (StartSource) -> Unit,
     exercise: (String, String) -> Unit
 ) {
-    todayDestination(state, today, container, nav, start)
+    todayDestination(state, today, container, vm, nav, start)
     composable(
-        "History?view={view}&exercise={exercise}",
+        "History?view={view}&exercise={exercise}&date={date}",
         arguments = listOf(
             androidx.navigation.navArgument("view") { defaultValue = "calendar" },
             androidx.navigation.navArgument("exercise") {
+                nullable = true
+                defaultValue = null
+            },
+            androidx.navigation.navArgument("date") {
                 nullable = true
                 defaultValue = null
             }
@@ -512,31 +490,8 @@ private fun NavGraphBuilder.journalDestinations(
             },
             initialView = backStack.arguments?.getString("view") ?: "calendar",
             initialExerciseId = backStack.arguments?.getString("exercise"),
-            onQuestions = {
-                val id = backStack.arguments?.getString("exercise").orEmpty()
-                nav.navigate(if (id.isBlank()) "journal-questions" else "journal-questions?exercise=$id")
-            }
+            initialDate = backStack.arguments?.getString("date")
         )
-    }
-    composable(
-        "journal-questions?exercise={exercise}&workout={workout}",
-        arguments = listOf(
-            androidx.navigation.navArgument("exercise") {
-                nullable = true
-                defaultValue = null
-            },
-            androidx.navigation.navArgument("workout") {
-                nullable = true
-                defaultValue = null
-            }
-        )
-    ) { entry ->
-        com.emmah.inshape.feature.assistant.JournalEvidenceScreen(
-            state,
-            today,
-            entry.arguments?.getString("exercise"),
-            entry.arguments?.getString("workout")
-        ) { nav.navigate("detail/$it") }
     }
     composable("Library") {
         LibraryScreen(
@@ -546,27 +501,27 @@ private fun NavGraphBuilder.journalDestinations(
             },
             { nav.navigate("routine/$it") },
             vm,
-            onProgram = { nav.navigate("program/$it") },
-            onRoutineProposal = { nav.navigate("routine-proposal/new") },
-            onImport = { nav.navigate("assistant-import/$it") }
+            onProgram = { nav.navigate("program/$it") }
         )
     }
-    assistantDestinations(state, vm, nav)
-    programDestinations(state, vm, container, nav, start)
+    programDestinations(state, vm, container, nav)
 }
 
 private fun NavGraphBuilder.todayDestination(
     state: JournalSnapshot,
     today: LocalDate,
     container: AppContainer,
+    vm: JournalViewModel,
     nav: NavHostController,
     start: (StartSource) -> Unit
 ) {
     composable("Today") {
+        val requestWorkoutNotification = rememberWorkoutNotificationRequest(container)
         val enrollment = state.programEnrollment
         val program = enrollment?.takeIf { it.catalogVersion == container.programs.schemaVersion }
-            ?.let { container.programs.program(it.programId) }
-        val day = enrollment?.let { program?.sequence?.getOrNull(it.nextDayIndex) }
+            ?.let { container.programs.personalProgram(it.programId, state.programDayOverrides) }
+        val dayId = enrollment?.let { program?.sequence?.getOrNull(it.nextDayIndex) }
+        val next = program?.sessions?.find { it.id == dayId }
         TodayScreen(
             state,
             today,
@@ -574,42 +529,44 @@ private fun NavGraphBuilder.todayDestination(
                 onSettings = { nav.navigate("Settings") },
                 onMusic = { nav.navigate("Music") },
                 onWorkout = {
-                    val screen = if (it == state.active?.row?.id) "workout" else "detail"
-                    nav.navigate("$screen/$it")
+                    if (it == state.active?.row?.id) {
+                        requestWorkoutNotification()
+                        nav.navigate("workout/$it")
+                    } else {
+                        nav.navigate("detail/$it")
+                    }
                 },
-                onCreateRoutine = { nav.navigate("routine/new") }
+                onDiscard = { id -> vm.write { discardActiveWorkout(id) } },
+                onHistoryDay = { date -> nav.navigate("History?date=$date") },
+                onProgram = { program?.let { nav.navigate("program-next/${it.id}") } },
+                onStartProgram = {
+                    if (program != null && next != null) {
+                        val eligible = state.exercises.filterNot { it.archived }
+                        val choices = next.slotsFor(next.mode).associate { slot ->
+                            slot.exerciseId to slot.defaultExerciseId(eligible, state.programLinks, container.context)
+                        }
+                        val saved = state.programDayOverrides.find {
+                            it.programId == program.id && it.dayId == next.id && it.catalogVersion == enrollment.catalogVersion
+                        }
+                        start(
+                            StartSource.Program(ProgramVisit(enrollment, next, next.mode, next.shortSets, choices, program.sequence, saved))
+                        )
+                    }
+                }
             ),
             onStart = start,
             clock = container.clock,
-            nextProgramLabel = if (program != null && day != null) stringResource(R.string.program_next_day, program.name, day) else null,
-            onProgram = { program?.let { nav.navigate("program-next/${it.id}") } }
+            nextWorkoutTitle = next?.name
         ) {
             com.emmah.inshape.health.HealthToday(state.preferences, container)
         }
     }
 }
 
-private fun NavGraphBuilder.assistantDestinations(state: JournalSnapshot, vm: JournalViewModel, nav: NavHostController) {
-    composable("routine-proposal/{id}") { entry ->
-        val id = entry.arguments?.getString("id").orEmpty()
-        val workout = state.workout(id)
-        if (id == "new" || workout != null) {
-            com.emmah.inshape.feature.assistant.RoutineProposalScreen(state, workout, vm) { saved ->
-                nav.popBackStack()
-                if (saved != null) nav.navigate("routine/$saved")
-            }
-        }
-    }
-    composable("assistant-import/{kind}") { entry ->
-        com.emmah.inshape.feature.assistant.AssistantImportScreen(
-            entry.arguments?.getString("kind") == "equipment",
-            state,
-            vm,
-            { nav.navigate("AssistantSettings") }
-        ) { id, equipment ->
-            nav.popBackStack()
-            if (id != null) nav.navigate(if (equipment) "exercise/$id?item=" else "routine/$id")
-        }
+private fun NavHostController.showToday() {
+    navigate("Today") {
+        popUpTo("Today") { inclusive = false }
+        launchSingleTop = true
     }
 }
 
@@ -617,8 +574,7 @@ private fun NavGraphBuilder.programDestinations(
     state: JournalSnapshot,
     vm: JournalViewModel,
     container: AppContainer,
-    nav: NavHostController,
-    start: (StartSource) -> Unit
+    nav: NavHostController
 ) {
     composable("program/{id}") { entry ->
         val id = entry.arguments?.getString("id").orEmpty()
@@ -628,13 +584,28 @@ private fun NavGraphBuilder.programDestinations(
             container.programs,
             program,
             enrolled,
-            onUse = { nav.navigate(if (enrolled) "program-next/$id" else "program-setup/$id") },
+            onUse = {
+                if (enrolled) {
+                    nav.navigate("program-next/$id")
+                } else if (program != null) {
+                    val day = program.sessions.first { it.id == program.sequence.first() }
+                    val savedDay = state.programDayOverrides.find {
+                        it.catalogVersion == container.programs.schemaVersion && it.programId == id && it.dayId == day.id
+                    }
+                    val eligible = state.exercises.filterNot { it.archived }
+                    val choices = day.exercises.associate { slot ->
+                        slot.exerciseId to slot.defaultExerciseId(eligible, state.programLinks, container.context)
+                    }
+                    vm.submit("enroll:$id") {
+                        enrollProgram(container.programs.schemaVersion, program, choices, state.programEnrollment, savedDay)
+                        if (nav.isActive(entry)) nav.showToday()
+                        null
+                    }
+                }
+            },
             onRestart = { nav.navigate("program-setup/$id") },
             onEdit = { day -> nav.navigate("program-edit/$id/$day") }
-        ) { day, key ->
-            val personalId = program?.sessions?.find { it.id == day }?.exercises?.find { it.exerciseId == key }?.localExerciseId
-            nav.navigate(if (personalId != null) "exercise/$personalId?item=" else "guide/$key?program=$id&day=$day")
-        }
+        ) { day, key -> nav.openProgramGuide(program, id, day, key) }
     }
     composable("program-edit/{id}/{day}") { entry ->
         ProgramDayEditor(
@@ -655,14 +626,9 @@ private fun NavGraphBuilder.programDestinations(
                     vm,
                     enrolling,
                     onBack = { nav.popBackStack() },
-                    onDone = {
-                        nav.navigate("Today") {
-                            popUpTo("Today") { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    },
+                    onDone = { if (nav.isActive(entry)) nav.showToday() },
                     onEdit = { day -> nav.navigate("program-edit/${program.id}/$day") },
-                    onStart = { start(StartSource.Program(it)) }
+                    onGuide = { day, key -> nav.openProgramGuide(program, program.id, day, key) }
                 )
             }
         }
@@ -683,12 +649,16 @@ private fun NavGraphBuilder.programDestinations(
     }
 }
 
+private fun NavHostController.openProgramGuide(program: TrainingProgram?, id: String, day: String, key: String) {
+    val personalId = program?.sessions?.find { it.id == day }?.exercises?.find { it.exerciseId == key }?.localExerciseId
+    navigate(if (personalId != null) "exercise/$personalId?item=" else "guide/$key?program=$id&day=$day")
+}
+
 private fun NavGraphBuilder.musicDestinations(
     container: AppContainer,
     nav: NavHostController,
     playback: MusicPlayback,
-    musicFixture: MusicCatalog?,
-    state: JournalSnapshot
+    musicFixture: MusicCatalog?
 ) {
     composable("Music") {
         MusicHome(
@@ -698,34 +668,13 @@ private fun NavGraphBuilder.musicDestinations(
             {
                 if (!nav.popBackStack()) nav.navigate("Today")
             },
-            musicFixture,
-            onPlaylistAssistant = { nav.navigate("playlist-assistant/new") },
-            onEnergy = { nav.navigate("track-energy/$it") }
+            musicFixture
         )
     }
     composable("music-playlist/{id}") { backStack ->
         PlaylistDetail(backStack.arguments!!.getString("id")!!, container.music, playback, {
             if (!nav.popBackStack()) nav.navigate("Music")
-        }, musicFixture, onAssistant = { nav.navigate("playlist-assistant/${backStack.arguments?.getString("id")}") })
-    }
-    composable("playlist-assistant/{id}") { entry ->
-        val id = entry.arguments?.getString("id")?.takeUnless { it == "new" }
-        val previous = state.history.filter { it.qualifiesForAttendance }
-            .maxWithOrNull(compareBy({ it.row.journalDate }, { it.row.createdAt }, { it.row.id }))
-        com.emmah.inshape.feature.music.PlaylistAssistantScreen(
-            container,
-            previous,
-            id,
-            onSettings = { nav.navigate("AssistantSettings") }
-        ) { saved ->
-            nav.popBackStack()
-            if (saved != id) nav.navigate("music-playlist/$saved")
-        }
-    }
-    composable("track-energy/{id}") { entry ->
-        com.emmah.inshape.feature.music.TrackEnergyScreen(container.music, entry.arguments?.getString("id").orEmpty()) {
-            nav.popBackStack()
-        }
+        }, musicFixture)
     }
     composable(NOW_PLAYING_ROUTE) {
         NowPlaying(playback) { nav.popBackStack() }
@@ -795,9 +744,10 @@ private fun NavGraphBuilder.activeWorkoutDestination(
                 nav.navigate("checkin/$id/BEFORE")
             }, {
                 if (nav.isActive(backStack)) {
-                    nav.finishFromActiveWorkout(id, state.workout(id)?.isPastEntry == true)
+                    nav.showFinishedWorkout(id)
                 }
             },
+            { if (nav.isActive(backStack)) nav.navigate("finish/$id") },
             {
                 if (nav.isActive(backStack)) {
                     if (state.workout(id)?.isPastEntry == true) {
@@ -808,18 +758,8 @@ private fun NavGraphBuilder.activeWorkoutDestination(
                 }
             }, { nav.popBackStack() },
             musicPlayback = playback.takeIf { state.active?.row?.id == id },
-            onMusic = { nav.navigate(if (playback.state.value.song != null) NOW_PLAYING_ROUTE else "Music") },
-            onAssistantSettings = { nav.navigate("AssistantSettings") },
-            onAdaptWorkout = { nav.navigate("routine-proposal/$id") }
+            onMusic = { nav.navigate(if (playback.state.value.song != null) NOW_PLAYING_ROUTE else "Music") }
         )
-    }
-}
-
-private fun NavHostController.finishFromActiveWorkout(id: String, isPastEntry: Boolean) {
-    if (isPastEntry) {
-        showFinishedWorkout(id)
-    } else {
-        navigate("finish/$id")
     }
 }
 
@@ -827,8 +767,7 @@ private fun NavGraphBuilder.workoutHistoryDestinations(
     state: JournalSnapshot,
     vm: JournalViewModel,
     nav: NavHostController,
-    start: (StartSource) -> Unit,
-    exercise: (String, String) -> Unit
+    start: (StartSource) -> Unit
 ) {
     composable("detail/{id}") { backStack ->
         val id = backStack.arguments!!.getString("id")!!
@@ -836,14 +775,9 @@ private fun NavGraphBuilder.workoutHistoryDestinations(
             id,
             state,
             vm,
-            WorkoutDetailMenu(
-                onRepeat = { start(StartSource.Repeat(id)) },
-                onTiming = { nav.navigate("timing/$id/correct") },
-                onQuestions = { nav.navigate("journal-questions?workout=$id") }
-            ),
-            onCheckIn = { nav.navigate("checkin/$id/$it") },
-            onDelete = { nav.popBackStack() },
-            onExercise = exercise
+            onRepeat = { start(StartSource.Repeat(id)) },
+            onCheckIn = { if (nav.isActive(backStack)) nav.navigate("checkin/$id/$it") },
+            onBack = { if (nav.isActive(backStack)) nav.popBackStack() }
         )
     }
     composable("checkin/{id}/{phase}") { backStack ->
@@ -864,6 +798,10 @@ private fun NavGraphBuilder.finishDestinations(state: JournalSnapshot, vm: Journ
             nav.finishIfCurrent(backStack, id)
         }, {
             if (nav.currentBackStackEntry === backStack) nav.popBackStack("Today", false)
+        }, onInvalidSet = {
+            if (nav.isActive(backStack) && !nav.popBackStack("workout/$id", false)) {
+                nav.navigate("workout/$id") { popUpTo("finish/$id") { inclusive = true } }
+            }
         })
     }
     composable("timing/{id}/correct") { backStack ->

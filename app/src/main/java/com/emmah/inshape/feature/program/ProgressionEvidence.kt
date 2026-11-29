@@ -129,6 +129,6 @@ private suspend fun JournalRepository.applyProgression(
     val value = (evidence.load + increment).stripTrailingZeros().toPlainString()
     if (item.row.basis == "level") require(value.toIntOrNull()?.let { it > 0 } == true)
     val dao = db.journal()
-    item.sets.forEach { set -> dao.put(set.copy(suggestedLoad = value, rawLoad = value)) }
+    item.sets.forEach { set -> dao.put(set.copy(suggestedLoad = value, rawLoad = value, loadEntered = false)) }
     dao.put(current.row.copy(revision = current.row.revision + 1, modifiedAt = clock.instant().toString()))
 }

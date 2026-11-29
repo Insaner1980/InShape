@@ -2,9 +2,7 @@ package com.emmah.inshape.feature.workout
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -14,39 +12,39 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -66,38 +64,38 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.withTransaction
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
+import com.emmah.inshape.data.DateRange
+import com.emmah.inshape.data.InvalidWorkoutInput
 import com.emmah.inshape.data.JournalSnapshot
+import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.Setting
 import com.emmah.inshape.data.Workout
 import com.emmah.inshape.data.WorkoutItem
+import com.emmah.inshape.data.newId
 import com.emmah.inshape.data.parseWholeMinutesToSeconds
 import com.emmah.inshape.data.resolveRecordedTime
-import com.emmah.inshape.feature.assistant.WorkoutSpeech
 import com.emmah.inshape.feature.library.ExercisePicker
 import com.emmah.inshape.feature.library.ExercisePickerList
 import com.emmah.inshape.feature.library.categoryLabel
@@ -106,15 +104,21 @@ import com.emmah.inshape.feature.library.locationLabel
 import com.emmah.inshape.feature.music.MusicPlayback
 import com.emmah.inshape.feature.music.PlaybackBars
 import com.emmah.inshape.feature.program.ProgramProgressionReview
+import com.emmah.inshape.feature.progress.ExerciseMetricQuery
+import com.emmah.inshape.feature.progress.ExerciseSparkline
+import com.emmah.inshape.feature.progress.calculateExerciseSeries
+import com.emmah.inshape.feature.progress.progressValue
 import com.emmah.inshape.ui.UiException
 import com.emmah.inshape.ui.components.ActionRow
 import com.emmah.inshape.ui.components.AppMenu
 import com.emmah.inshape.ui.components.ButtonSize
 import com.emmah.inshape.ui.components.ConfirmDialog
 import com.emmah.inshape.ui.components.DialogAction
+import com.emmah.inshape.ui.components.DisplayHeading
+import com.emmah.inshape.ui.components.DisplayValue
 import com.emmah.inshape.ui.components.EditorSheet
+import com.emmah.inshape.ui.components.GroupedPanel
 import com.emmah.inshape.ui.components.HeaderIconButton
-import com.emmah.inshape.ui.components.InShapeCard
 import com.emmah.inshape.ui.components.KeyValueRow
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
@@ -123,17 +127,16 @@ import com.emmah.inshape.ui.components.NumberField
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
 import com.emmah.inshape.ui.components.PushedHeader
+import com.emmah.inshape.ui.components.ResponsiveRow
 import com.emmah.inshape.ui.components.SectionHeader
 import com.emmah.inshape.ui.components.TextAction
 import com.emmah.inshape.ui.components.TextField
-import com.emmah.inshape.ui.theme.ArtworkWash
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.InShapeType
 import com.emmah.inshape.ui.theme.formatDuration
 import com.emmah.inshape.ui.theme.formatElapsed
-import com.emmah.inshape.ui.theme.hasArtworkColumns
 import com.emmah.inshape.ui.theme.rememberElapsedSeconds
 import com.emmah.inshape.ui.theme.shortDate
 import com.emmah.inshape.ui.theme.workoutTime
@@ -155,13 +158,12 @@ fun WorkoutScreen(
     onExercise: (String, String) -> Unit,
     onCheckIn: () -> Unit,
     onFinish: () -> Unit,
+    onReviewFinish: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     musicPlayback: MusicPlayback? = null,
-    onMusic: () -> Unit = {},
-    onAssistantSettings: (() -> Unit)? = null,
-    onAdaptWorkout: (() -> Unit)? = null
+    onMusic: () -> Unit = {}
 ) {
     val workout = data.workout(id) ?: return
     val colors = InShapeTheme.colors
@@ -173,21 +175,6 @@ fun WorkoutScreen(
     var routineSaveRevision by remember { mutableStateOf<Long?>(null) }
     val pending = workout.pendingItems
     val current = workout.currentItem(pending)
-    var assistantItem by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    if (current != null && assistantItem == current.row.id && onAssistantSettings != null) {
-        com.emmah.inshape.feature.assistant.AssistantReview(
-            vm.container,
-            data,
-            workout,
-            current,
-            musicPlayback,
-            onSettings = {
-                assistantItem = null
-                onAssistantSettings()
-            },
-            onDismiss = { assistantItem = null }
-        )
-    }
     val elapsed by rememberElapsedSeconds(
         workout.row.start?.takeUnless {
             workout.row.timingNeedsReview
@@ -214,12 +201,33 @@ fun WorkoutScreen(
         vm.saveDraft(pastKey, "timing", Json.encodeToString(form))
     }
     val completingItem = submissions[durationKey]?.let { it.result == null } == true
+    val finishKey = "save-live:$id"
+    val finishOrigin = rememberSaveable(id) { newId() }
+    val finishSubmission = submissions[finishKey]
+    val reviewFinish by rememberUpdatedState(onReviewFinish)
+    LaunchedEffect(finishSubmission) {
+        if (finishSubmission != null && vm.consumeSubmission(finishKey, finishSubmission) && finishSubmission.origin == finishOrigin) {
+            if (finishSubmission.result == "review") reviewFinish() else showSavedWorkout()
+        }
+    }
+    val latestInputError by vm.workoutInputError.collectAsStateWithLifecycle()
+    val inputError = latestInputError?.takeIf { error ->
+        error.workoutId == id && pending.any { item ->
+            item.row.id == error.itemId && (error.setId == null || item.sets.any { it.id == error.setId && it.completedAt == null })
+        }
+    }
+    LaunchedEffect(inputError) {
+        if (inputError != null && inputError.itemId != current?.row?.id) {
+            vm.write { selectWorkoutItem(id, inputError.itemId) }
+        }
+    }
     var duration by rememberSaveable(current?.row?.id) {
         mutableStateOf(data.drafts.find { it.id == durationKey }?.payload ?: "")
     }
     fun updateDuration(value: String) {
         if (vm.isSubmitting(durationKey)) return
         duration = value
+        current?.let { vm.clearWorkoutInputError(it.row.id) }
         vm.saveDraft(durationKey, "duration", value)
     }
     val scrollState = rememberScrollState()
@@ -248,38 +256,48 @@ fun WorkoutScreen(
         when {
             form != null -> savePastWorkout(vm, workout, form, current, duration, savePastKey, pastKey)
             addFirstExercise -> picker = true
-            current == null -> onFinish()
-            else -> completeCurrentExercise(vm, current, durationKey, duration) {
-                if (next.isEmpty()) onFinish()
-            }
+            current != null -> completeCurrentExercise(vm, current, durationKey, duration)
         }
     }
+    val hasBottomAction = workout.isPastEntry || addFirstExercise || current != null
     Page(
         modifier,
-        bottomBar = if (keyboardVisible) null else {
-            { WorkoutBottomBar(workout, current != null && next.isNotEmpty(), addFirstExercise, completingItem || savingPast, ::onPrimaryAction) }
+        bottomBar = if (keyboardVisible || !hasBottomAction) {
+            null
+        } else {
+            { WorkoutBottomBar(workout, addFirstExercise, completingItem || savingPast || finishSubmission != null, ::onPrimaryAction) }
         },
         topBar = {
-            WorkoutHeader(workout, elapsed, musicPlayback, onBack, onFinish, onMusic)
+            WorkoutHeader(
+                workout,
+                elapsed,
+                musicPlayback,
+                onBack,
+                onMusic,
+                finishEnabled = finishSubmission == null && !completingItem
+            ) {
+                val end = vm.container.clock.instant()
+                vm.submit(finishKey, finishOrigin) {
+                    if (finishLiveWorkout(id, end)) "save" else "review"
+                }
+            }
         },
         scrollState = scrollState,
         scrollViewportModifier = Modifier.onGloballyPositioned { viewportTop = it.positionInRoot().y }
     ) {
         val form = pastForm
-        WorkoutContentHeader(form, workout, elapsed)
+        WorkoutContentHeader(form, workout)
         current?.let { item ->
-            val canUseAssistant = onAssistantSettings != null && workout.row.activeKey == 1 && !workout.isPastEntry
             CurrentWorkoutExercise(
                 item,
+                workout,
                 data,
                 vm,
                 onExercise,
                 { titleTop = it },
                 { alternativeItemId = item.row.id },
-                { remove = item.row.id },
-                onAssistant = if (canUseAssistant) ({ assistantItem = item.row.id }) else null
+                { remove = item.row.id }
             ) {
-                WorkoutExerciseGuidance(data, workout, item, vm, canUseAssistant, musicPlayback)
                 WorkoutSetEditor(
                     item,
                     vm,
@@ -287,10 +305,12 @@ fun WorkoutScreen(
                     setRequester,
                     duration,
                     completingItem,
+                    inputError?.takeIf { it.itemId == item.row.id },
                     ::updateDuration
                 )
+                ProgramProgressionReview(data, workout, item, vm)
                 PastWorkoutExerciseAction(form != null, !completingItem && !savingPast) {
-                    completeCurrentExercise(vm, item, durationKey, duration) {}
+                    completeCurrentExercise(vm, item, durationKey, duration)
                 }
             }
         }
@@ -299,6 +319,9 @@ fun WorkoutScreen(
             TextAction(stringResource(R.string.add_exercise), {
                 picker = true
             }, Modifier.padding(top = Dimens.sectionGap), icon = Icons.Outlined.Add)
+        }
+        if (!workout.isPastEntry) {
+            TextAction(stringResource(R.string.review_finish_workout), onReviewFinish, enabled = finishSubmission == null)
         }
         if (form != null) {
             KeyValueRow(
@@ -314,7 +337,6 @@ fun WorkoutScreen(
             WorkoutEntryActions(
                 isPastEntry = form != null,
                 onCheckIn = onCheckIn,
-                onAdaptWorkout = onAdaptWorkout,
                 onUpdateRoutine = savedRoutine?.takeIf { canUpdateRoutine }?.let { routine ->
                     {
                         routineSaveRevision = routine.revision
@@ -391,12 +413,10 @@ fun WorkoutScreen(
 }
 
 @Composable
-private fun WorkoutContentHeader(form: TimingDraft?, workout: Workout, elapsed: Long?) {
+private fun ColumnScope.WorkoutContentHeader(form: TimingDraft?, workout: Workout) {
     if (form != null) {
-        Text(form.title, style = MaterialTheme.typography.headlineLarge)
+        DisplayHeading(form.title)
         Text(LocalDate.parse(form.date).shortDate(), color = InShapeTheme.colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
-    } else if (workout.items.isNotEmpty()) {
-        WorkoutBanner(workout, elapsed)
     }
     if (workout.items.isEmpty()) Text(stringResource(R.string.no_exercises), style = MaterialTheme.typography.titleLarge)
 }
@@ -404,27 +424,6 @@ private fun WorkoutContentHeader(form: TimingDraft?, workout: Workout, elapsed: 
 @Composable
 private fun PastWorkoutExerciseAction(isPastEntry: Boolean, enabled: Boolean, onDone: () -> Unit) {
     if (isPastEntry) TextAction(stringResource(R.string.exercise_done), onDone, icon = Icons.Outlined.Check, enabled = enabled)
-}
-
-@Composable
-private fun ColumnScope.WorkoutExerciseGuidance(
-    data: JournalSnapshot,
-    workout: Workout,
-    item: WorkoutItem,
-    vm: JournalViewModel,
-    canUseAssistant: Boolean,
-    musicPlayback: MusicPlayback?
-) {
-    val id = workout.row.id
-    if (canUseAssistant) WorkoutSpeech(id, item, vm.container.assistant, musicPlayback)
-    com.emmah.inshape.feature.assistant.AssistantMemories(
-        data.assistantMemories.filter {
-            it.exerciseId == item.row.exerciseId && it.acknowledgedAt == null && it.creationWorkoutId != id
-        },
-        vm,
-        acknowledge = true
-    )
-    ProgramProgressionReview(data, workout, item, vm)
 }
 
 private fun pastWorkoutTiming(workout: Workout, data: JournalSnapshot, draftKey: String): TimingDraft? {
@@ -454,7 +453,7 @@ private fun savePastWorkout(
         val timing = form.toTiming(ZoneId.of(workout.row.zoneId))
         db.withTransaction {
             if (current != null && duration.isNotBlank()) {
-                markItemDone(current.row.id, performedSeconds(duration), draftId = "duration:${current.row.id}")
+                markItemDone(current.row.id, performedSeconds(duration, current), draftId = "duration:${current.row.id}")
             }
             val row = snapshot().workout(id)?.row ?: throw UiException(R.string.workout_missing)
             if (row.state != "COMPLETED") {
@@ -468,13 +467,7 @@ private fun savePastWorkout(
 }
 
 @Composable
-private fun WorkoutEntryActions(
-    isPastEntry: Boolean,
-    onCheckIn: () -> Unit,
-    onAdaptWorkout: (() -> Unit)?,
-    onUpdateRoutine: (() -> Unit)?,
-    onDiscard: () -> Unit
-) {
+private fun WorkoutEntryActions(isPastEntry: Boolean, onCheckIn: () -> Unit, onUpdateRoutine: (() -> Unit)?, onDiscard: () -> Unit) {
     val colors = InShapeTheme.colors
     ListCard {
         if (!isPastEntry) {
@@ -484,15 +477,6 @@ private fun WorkoutEntryActions(
                     onClick = onCheckIn,
                     leading = { Icon(Icons.Outlined.FavoriteBorder, null, tint = colors.textSecondary) }
                 )
-            }
-            if (onAdaptWorkout != null) {
-                item {
-                    ListRow(
-                        stringResource(R.string.adapt_workout),
-                        onClick = onAdaptWorkout,
-                        leading = { Icon(Icons.Outlined.Edit, null, tint = colors.textSecondary) }
-                    )
-                }
             }
             if (onUpdateRoutine != null) {
                 item {
@@ -530,40 +514,30 @@ private fun PastWorkoutDurationEditor(initial: String, onDismiss: () -> Unit, on
     }
 }
 
-private fun completeCurrentExercise(
-    vm: JournalViewModel,
-    current: WorkoutItem,
-    durationKey: String,
-    submittedDuration: String,
-    onCompleted: () -> Unit
-) {
+private fun completeCurrentExercise(vm: JournalViewModel, current: WorkoutItem, durationKey: String, submittedDuration: String) {
     vm.submit(durationKey) {
-        markItemDone(current.row.id, performedSeconds(submittedDuration), draftId = durationKey)
-        onCompleted()
+        markItemDone(current.row.id, performedSeconds(submittedDuration, current), draftId = durationKey)
         null
     }
 }
 
-private fun performedSeconds(minutes: String): Long? {
+private fun performedSeconds(minutes: String, item: WorkoutItem? = null): Long? {
     if (minutes.isBlank()) return null
     return parseWholeMinutesToSeconds(minutes)
-        ?: throw UiException(R.string.positive_whole_minutes)
+        ?: throw if (item == null) {
+            UiException(R.string.positive_whole_minutes)
+        } else {
+            InvalidWorkoutInput(item.row.workoutId, item.row.id, null, R.string.positive_whole_minutes)
+        }
 }
 
 @Composable
-private fun WorkoutBottomBar(
-    workout: Workout,
-    hasMoreExercises: Boolean,
-    addFirstExercise: Boolean,
-    completingItem: Boolean,
-    onPrimary: () -> Unit
-) {
+private fun WorkoutBottomBar(workout: Workout, addFirstExercise: Boolean, completingItem: Boolean, onPrimary: () -> Unit) {
     PrimaryButton(
         when {
             addFirstExercise -> stringResource(R.string.add_exercise)
             workout.isPastEntry -> stringResource(R.string.save_workout)
-            hasMoreExercises -> stringResource(R.string.exercise_done)
-            else -> stringResource(R.string.finish)
+            else -> stringResource(R.string.exercise_done)
         },
         onPrimary,
         Modifier.fillMaxWidth(),
@@ -579,110 +553,107 @@ private fun WorkoutHeader(
     elapsed: Long?,
     musicPlayback: MusicPlayback?,
     onBack: () -> Unit,
-    onFinish: () -> Unit,
-    onMusic: () -> Unit
+    onMusic: () -> Unit,
+    finishEnabled: Boolean,
+    onFinish: () -> Unit
 ) {
+    if (workout.isPastEntry) {
+        PushedHeader(onBack) { WorkoutMusicAction(musicPlayback, onMusic) }
+        return
+    }
     val colors = InShapeTheme.colors
-    val compactActions = LocalWindowInfo.current.containerDpSize.width < Dimens.pickerWidth && LocalDensity.current.fontScale >= 1.3f
-    PushedHeader(
-        onBack,
-        trailingText = !workout.isPastEntry,
-        titleContent = if (workout.isPastEntry) {
-            null
-        } else {
-            {
-                BoxWithConstraints {
-                    val clock = elapsed?.let(::formatElapsed) ?: "–"
-                    val textMeasurer = rememberTextMeasurer()
-                    val clockStyle = if (textMeasurer.measure(clock, InShapeType.workoutClock, softWrap = false).size.width <=
-                        constraints.maxWidth
-                    ) {
-                        InShapeType.workoutClock
-                    } else {
-                        InShapeType.workoutClockCompact
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall),
-                        itemVerticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            clock,
-                            color = colors.text,
-                            style = clockStyle,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+    val finish = stringResource(R.string.finish_and_save_workout)
+    val actionStyle = MaterialTheme.typography.labelMedium
+    val context = LocalContext.current
+    val start = workout.row.start?.takeIf { elapsed != null }?.let {
+        Instant.parse(it).workoutTime(ZoneId.of(workout.row.zoneId), DateFormat.is24HourFormat(context))
+    } ?: LocalDate.parse(workout.row.journalDate).shortDate()
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().statusBarsPadding()
+            .padding(horizontal = Dimens.screenPadding, vertical = Dimens.innerTiny)
+    ) {
+        val measure = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val finishWidth = with(density) { measure.measure(finish, actionStyle, softWrap = false).size.width.toDp() }
+        val musicWidth = if (musicPlayback == null) Dimens.zero else Dimens.touch + Dimens.innerSmall
+        val inline = density.fontScale < 1.3f &&
+            maxWidth >= Dimens.touch + Dimens.workoutHeaderTitleMin + musicWidth + finishWidth + Dimens.inner * 2 + Dimens.innerSmall * 2
+        val finishAction: @Composable () -> Unit = {
+            Button(
+                onFinish,
+                modifier = Modifier.heightIn(min = Dimens.touch),
+                enabled = finishEnabled,
+                shape = InShapeShapes.pill,
+                contentPadding = PaddingValues(horizontal = Dimens.inner, vertical = Dimens.innerSmall)
+            ) {
+                Text(finish, style = actionStyle)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
+            ) {
+                IconButton(
+                    onBack,
+                    Modifier.size(Dimens.touch),
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = colors.surface, contentColor = colors.ink)
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        workout.row.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
+                        Text(elapsed?.let(::formatElapsed) ?: "–", style = InShapeType.workoutClock)
                         if (workout.items.isNotEmpty()) {
                             Text(
                                 "${workout.doneCount} / ${workout.items.size}",
-                                color = colors.textSecondary,
                                 style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1
+                                color = colors.textSecondary
                             )
                         }
                     }
+                    Text(
+                        stringResource(R.string.started_at, start),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
+                }
+                if (inline) {
+                    WorkoutMusicAction(musicPlayback, onMusic)
+                    finishAction()
                 }
             }
-        }
-    ) {
-        if (musicPlayback != null) {
-            val playback by musicPlayback.state.collectAsStateWithLifecycle()
-            val label = stringResource(if (playback.song != null) R.string.now_playing else R.string.music)
-            if (playback.playing) {
-                IconButton(onMusic, Modifier.size(Dimens.touch).semantics { contentDescription = label }) {
-                    PlaybackBars(playing = true, inHeader = true)
+            if (!inline) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall, Alignment.End),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    WorkoutMusicAction(musicPlayback, onMusic)
+                    finishAction()
                 }
-            } else {
-                HeaderIconButton(Icons.Outlined.MusicNote, label, onMusic)
             }
-        }
-        if (!workout.isPastEntry) {
-            TextAction(stringResource(R.string.finish), onFinish, icon = if (compactActions) null else Icons.Outlined.Flag)
         }
     }
 }
 
 @Composable
-private fun WorkoutBanner(workout: Workout, elapsed: Long?) {
-    val colors = InShapeTheme.colors
-    val uses24Hours = DateFormat.is24HourFormat(LocalContext.current)
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.rowMinTwoLine)
-            .clip(InShapeShapes.card).background(ArtworkWash.Active.brush()),
-        contentAlignment = Alignment.Center
-    ) {
-        if (elapsed != null && hasArtworkColumns()) {
-            val flip = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val motion = if (colors.isDark) R.drawable.art_training_motion_dark else R.drawable.art_training_motion_light
-            Image(
-                painterResource(motion),
-                null,
-                Modifier.align(Alignment.CenterEnd).width(minOf(maxWidth * .4f, (maxWidth - Dimens.workoutArtworkTextWidth) / 2))
-                    .height(Dimens.rowMinTwoLine).scale(if (flip) -1f else 1f, 1f)
-            )
+private fun WorkoutMusicAction(musicPlayback: MusicPlayback?, onMusic: () -> Unit) {
+    if (musicPlayback == null) return
+    val playback by musicPlayback.state.collectAsStateWithLifecycle()
+    val label = stringResource(if (playback.song != null) R.string.now_playing else R.string.music)
+    if (playback.playing) {
+        IconButton(onMusic, Modifier.size(Dimens.touch).semantics { contentDescription = label }) {
+            PlaybackBars(playing = true, inHeader = true)
         }
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = Dimens.innerSmall),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)
-        ) {
-            Text(workout.row.title, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-            if (elapsed != null) {
-                workout.row.start?.let {
-                    Text(
-                        stringResource(R.string.started_at, Instant.parse(it).workoutTime(ZoneId.of(workout.row.zoneId), uses24Hours)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary
-                    )
-                }
-            } else {
-                Text(
-                    stringResource(R.string.started_at, LocalDate.parse(workout.row.journalDate).shortDate()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary
-                )
-            }
-        }
+    } else {
+        HeaderIconButton(Icons.Outlined.MusicNote, label, onMusic)
     }
 }
 
@@ -745,33 +716,66 @@ private fun WorkoutSetup(setup: String, storedSettings: List<Setting>) {
 
 @Composable
 private fun PreviousWorkoutResult(data: JournalSnapshot, id: String, item: WorkoutItem) {
-    val colors = InShapeTheme.colors
-    val previous = data.history.filter {
-        it.row.id != id
-    }.sortedWith(
-        compareByDescending<Workout> {
-            it.row.journalDate
-        }.thenByDescending { it.row.createdAt }
-    ).firstNotNullOfOrNull { old ->
-        old.items.find {
-            it.row.exerciseId == item.row.exerciseId &&
-                it.row.equipmentId == item.row.equipmentId &&
-                it.row.basis == item.row.basis &&
-                it.hasPerformedWork
-        }?.let { old.row.journalDate to it }
+    val (previous, points) = remember(data, id, item.row.exerciseId, item.row.equipmentId, item.row.basis) {
+        val history = data.history.filter { it.row.id != id }
+        val query = ExerciseMetricQuery(
+            item.row.exerciseId,
+            item.row.equipmentId,
+            item.row.basis,
+            DateRange(LocalDate.MIN, LocalDate.MAX)
+        )
+        val series = calculateExerciseSeries(history, query)
+        val last = series.lastOrNull()
+        val previous = history.firstOrNull { it.row.id == last?.workoutId }?.items?.firstOrNull {
+            it.row.exerciseId == query.exerciseId && it.row.equipmentId == query.equipmentId &&
+                it.row.basis == query.basis && it.hasPerformedWork
+        }
+        previous to series
     }
-    if (previous != null) {
-        InShapeCard(inset = true, gap = Dimens.innerTiny) {
+    if (previous == null) return
+    val colors = InShapeTheme.colors
+    val basis = MeasurementBasis.fromKey(item.row.basis)
+    val last = points.last()
+    val context = LocalContext.current
+    val value = last.value
+    val hasTrend = points.count { it.value != null } >= 2
+    Surface(shape = InShapeShapes.field, color = colors.surfaceStrong, contentColor = colors.text) {
+        Column(
+            Modifier.fillMaxWidth().padding(Dimens.itemGap),
+            verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)
+        ) {
             Text(
-                stringResource(R.string.last_time_date, LocalDate.parse(previous.first).shortDate()),
+                stringResource(R.string.last_time_date, last.date.shortDate()),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textSecondary
             )
-            Text(
-                itemSummary(LocalContext.current, previous.second),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-            )
-            previous.second.row.note.takeIf(String::isNotBlank)?.let {
+            if (value != null || hasTrend) {
+                ResponsiveRow {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(
+                                when (basis) {
+                                    MeasurementBasis.Weight -> R.string.workout_highest_weight
+                                    MeasurementBasis.MachineLevel -> R.string.workout_highest_level
+                                    MeasurementBasis.Assistance -> R.string.workout_lowest_assistance
+                                    MeasurementBasis.Bodyweight -> R.string.maximum_reps
+                                    MeasurementBasis.Time -> R.string.workout_longest_duration
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        if (value != null) DisplayValue(basis.progressValue(context, value), style = InShapeType.previousValue)
+                    }
+                    if (hasTrend) {
+                        ExerciseSparkline(points, Modifier.align(Alignment.CenterVertically), latestCenter = colors.surfaceStrong)
+                    }
+                }
+            }
+            if (value == null) {
+                Text(itemSummary(context, previous), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+            }
+            previous.row.note.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
             }
         }
@@ -786,46 +790,69 @@ private fun ColumnScope.WorkoutSetEditor(
     setRequester: BringIntoViewRequester,
     duration: String,
     completingItem: Boolean,
+    inputError: InvalidWorkoutInput?,
     onDurationChange: (String) -> Unit
 ) {
+    if (item.row.mode == "DURATION" || item.sets.isEmpty() ||
+        duration.isNotEmpty()
+    ) {
+        val durationError = inputError?.takeIf { it.setId == null }?.let { stringResource(it.text) }
+        val durationFocus = remember { FocusRequester() }
+        LaunchedEffect(durationError) {
+            if (durationError != null) durationFocus.requestFocus()
+        }
+        val errorModifier = if (durationError == null) Modifier else Modifier.semantics { error(durationError) }
+        NumberField(
+            duration,
+            onDurationChange,
+            stringResource(R.string.performed_minutes_optional),
+            Modifier.fillMaxWidth().focusRequester(durationFocus).then(errorModifier),
+            readOnly = completingItem
+        )
+        if (durationError != null) Text(durationError, color = InShapeTheme.colors.error, style = MaterialTheme.typography.labelSmall)
+    }
     item.sets.mapNotNull { it.plannedReps }.distinct().forEach { reps ->
         Text(stringResource(R.string.rep_target, reps.localizedDisplay(LocalContext.current)), style = MaterialTheme.typography.bodySmall)
     }
-    if (item.sets.isNotEmpty()) SetTableHeader(item.row.basis)
-    item.sets.forEachIndexed { index, set ->
-        key(set.id) {
-            SetRow(
-                set,
-                index + 1,
-                item.row.basis,
-                vm,
-                modifier = Modifier.testTag("workout-set-${index + 1}").then(
-                    if (set.id == firstIncomplete) Modifier.bringIntoViewRequester(setRequester) else Modifier
-                ),
-                highlighted = set.id == firstIncomplete
-            )
+    if (item.sets.isNotEmpty()) {
+        GroupedPanel(
+            contentPadding = PaddingValues(horizontal = Dimens.innerSmall, vertical = Dimens.itemGap),
+            gap = Dimens.innerSmall
+        ) {
+            SetTableHeader(item.row.basis)
+            item.sets.forEachIndexed { index, set ->
+                if (index > 0) HorizontalDivider(color = InShapeTheme.colors.divider)
+                key(set.id) {
+                    SetRow(
+                        set,
+                        index + 1,
+                        item.row.basis,
+                        vm,
+                        modifier = Modifier.fillMaxWidth().testTag("workout-set-${index + 1}").then(
+                            if (set.id == firstIncomplete) Modifier.bringIntoViewRequester(setRequester) else Modifier
+                        ),
+                        highlighted = set.id == firstIncomplete,
+                        inputError = inputError?.takeIf { it.setId == set.id }?.text
+                    )
+                }
+            }
         }
     }
     TextAction(stringResource(R.string.add_set), {
         vm.write { addSet(item.row.id) }
     }, icon = Icons.Outlined.Add)
-    if (item.row.mode == "DURATION" || item.sets.isEmpty() ||
-        duration.isNotEmpty()
-    ) {
-        NumberField(duration, onDurationChange, stringResource(R.string.performed_minutes_optional), readOnly = completingItem)
-    }
 }
 
 @Composable
 private fun CurrentWorkoutExercise(
     item: WorkoutItem,
+    workout: Workout,
     data: JournalSnapshot,
     vm: JournalViewModel,
     onExercise: (String, String) -> Unit,
     onTitlePositionChange: (Float) -> Unit,
     onSwap: () -> Unit,
     onRemoveWithResults: () -> Unit,
-    onAssistant: (() -> Unit)?,
     setEditor: @Composable ColumnScope.() -> Unit
 ) {
     val colors = InShapeTheme.colors
@@ -844,34 +871,38 @@ private fun CurrentWorkoutExercise(
             focusNote = false
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
-        Row(
-            Modifier.fillMaxWidth().onGloballyPositioned { onTitlePositionChange(it.positionInRoot().y) },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                item.row.name.exerciseDisplayName(LocalContext.current),
-                Modifier.weight(1f).heightIn(min = Dimens.touch)
-                    .clickable(onClickLabel = stringResource(R.string.exercise_details)) { onExercise(item.row.exerciseId, item.row.id) }
-                    .padding(vertical = Dimens.innerSmall),
-                style = MaterialTheme.typography.titleLarge
-            )
+    val context = LocalContext.current
+    val name = item.row.name.exerciseDisplayName(context)
+    val equipment = data.exercises.firstOrNull { it.id == item.row.exerciseId && it.equipmentId == item.row.equipmentId }
+    val equipmentLabel = item.row.equipmentName.ifBlank { equipment?.equipmentName.orEmpty() }.exerciseDisplayName(context)
+    Column(
+        Modifier.fillMaxWidth().onGloballyPositioned { onTitlePositionChange(it.positionInRoot().y) },
+        verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
+            ) {
+                Text(
+                    stringResource(R.string.workout_exercise_position, workout.items.indexOf(item) + 1, workout.items.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+                if (equipmentLabel.isNotBlank()) {
+                    Text(equipmentLabel, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                }
+            }
             Box {
                 IconButton({
                     menu = true
                 }) {
                     Icon(
                         Icons.Outlined.MoreVert,
-                        stringResource(R.string.named_options, item.row.name.exerciseDisplayName(LocalContext.current))
+                        stringResource(R.string.named_options, name)
                     )
                 }
                 AppMenu(menu, { menu = false }) {
-                    if (onAssistant != null) {
-                        MenuAction(stringResource(R.string.workout_assistant), Icons.Outlined.Mic, {
-                            menu = false
-                            onAssistant()
-                        })
-                    }
                     MenuAction(
                         if (exerciseNote.isBlank()) {
                             stringResource(
@@ -903,8 +934,16 @@ private fun CurrentWorkoutExercise(
                 }
             }
         }
-        val settings = data.exercises.firstOrNull { it.id == item.row.exerciseId && it.equipmentId == item.row.equipmentId }?.settings
-        WorkoutSetup(item.row.setup, settings.orEmpty())
+        DisplayHeading(
+            name,
+            Modifier.fillMaxWidth().heightIn(min = Dimens.touch)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.exercise_details)) {
+                    onExercise(item.row.exerciseId, item.row.id)
+                },
+            style = InShapeType.warmHeading,
+            mixedCase = true
+        )
+        WorkoutSetup(item.row.setup, equipment?.settings.orEmpty())
         PreviousWorkoutResult(data, item.row.workoutId, item)
         setEditor()
         if (expanded) {
@@ -941,7 +980,8 @@ private fun ColumnScope.RemainingWorkoutItems(workout: Workout, next: List<Worko
             next.forEach { nextItem ->
                 item {
                     val summary = plannedItemSummary(LocalContext.current, nextItem)
-                    ListRow(nextItem.row.name.exerciseDisplayName(LocalContext.current), subtitle = summary.takeIf(String::isNotEmpty))
+                    val name = nextItem.row.name.exerciseDisplayName(LocalContext.current)
+                    UpcomingWorkoutItem(name, summary) { vm.write { selectWorkoutItem(workout.row.id, nextItem.row.id) } }
                 }
             }
         }
@@ -997,6 +1037,32 @@ private fun ColumnScope.RemainingWorkoutItems(workout: Workout, next: List<Worko
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UpcomingWorkoutItem(name: String, summary: String, onSelect: () -> Unit) {
+    val colors = InShapeTheme.colors
+    val nameStyle = MaterialTheme.typography.bodyLarge
+    val summaryStyle = MaterialTheme.typography.bodyMedium
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val measurer = rememberTextMeasurer()
+        val needed = measurer.measure(name, nameStyle, softWrap = false).size.width +
+            measurer.measure(summary, summaryStyle, softWrap = false).size.width
+        val fits = needed + with(LocalDensity.current) { Dimens.itemGap.roundToPx() } <= constraints.maxWidth
+        val summaryText: @Composable () -> Unit = {
+            Text(summary, style = summaryStyle, color = colors.textSecondary)
+        }
+        ListRow(
+            name,
+            Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.start_pending_exercise, name),
+                onClick = onSelect
+            ),
+            subtitle = summary.takeIf { it.isNotBlank() && !fits },
+            trailingValue = summaryText.takeIf { summary.isNotBlank() && fits }
+        )
     }
 }
 

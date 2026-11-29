@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -32,20 +31,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.emmah.inshape.data.EditorDraft
-import com.emmah.inshape.data.Exercise
-import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.PhotoAsset
-import com.emmah.inshape.data.SessionItem
 import com.emmah.inshape.data.SetTarget
-import com.emmah.inshape.data.Workout
-import com.emmah.inshape.data.WorkoutEntity
-import com.emmah.inshape.data.WorkoutItem
 import com.emmah.inshape.demo.DemoFixtures
-import com.emmah.inshape.feature.assistant.RoutineProposalScreen
 import com.emmah.inshape.feature.library.RoutineDraft
 import com.emmah.inshape.feature.library.RoutineItemDraft
 import com.emmah.inshape.feature.library.RoutineSetDraft
@@ -118,58 +109,6 @@ class RedesignEditorInteractionTest : RedesignInteractionFixture() {
         compose.onNode(hasClickAction() and hasText("maanantai 9.11.2026")).performClick()
         confirm.performClick()
         compose.runOnIdle { assertEquals(LocalDate.of(2026, 11, 4) to LocalDate.of(2026, 11, 9), selected) }
-    }
-
-    @Test fun routineSelectionRestoresInOrder() {
-        val data = JournalSnapshot(
-            exercises = listOf(
-                Exercise(name = "Fixture press"),
-                Exercise(name = "Fixture row", location = "Sali"),
-                Exercise(name = "Fixture stretch", location = "Home")
-            )
-        )
-        val restoration = launchRoutineProposal(data)
-        compose.onNodeWithText(ui(R.string.place_gym)).assertDoesNotExist()
-        compose.onNodeWithText(ui(R.string.place_home)).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasText(ui(R.string.routine_name)) and hasSetTextAction()).performTextReplacement("Fixture routine")
-        compose.onNodeWithText("Fixture row").performScrollTo().performClick()
-        compose.onNodeWithText("Fixture press").performScrollTo().performClick()
-        restoration.emulateSavedInstanceStateRestore()
-
-        compose.onNodeWithText(ui(R.string.review_routine)).performClick()
-        compose.onNodeWithText("Fixture row\nFixture press").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun emptyRoutineSelectionRestores() {
-        val exercise = Exercise(name = "Fixture row")
-        val timestamp = DemoFixtures.clock.instant().toString()
-        val row = WorkoutEntity(journalDate = "2026-11-13", zoneId = "UTC", createdAt = timestamp, modifiedAt = timestamp)
-        val item = SessionItem(
-            workoutId = row.id,
-            exerciseId = exercise.id,
-            equipmentId = exercise.equipmentId,
-            name = exercise.name,
-            category = exercise.category,
-            basis = exercise.basis
-        )
-        val workout = Workout(row, listOf(WorkoutItem(item, emptyList())), emptyList())
-        val restoration = launchRoutineProposal(JournalSnapshot(exercises = listOf(exercise)), workout)
-        compose.onNodeWithText(ui(R.string.keep_today)).performScrollTo().performClick()
-        restoration.emulateSavedInstanceStateRestore()
-
-        compose.onNodeWithText(ui(R.string.skip_today)).assertIsDisplayed()
-        compose.onNodeWithText(ui(R.string.review_routine)).assertIsEnabled().performClick()
-        compose.onNodeWithText(ui(R.string.apply_to_today)).assertDoesNotExist()
-    }
-
-    private fun launchRoutineProposal(data: JournalSnapshot, workout: Workout? = null): StateRestorationTester {
-        val container = createContainer()
-        return StateRestorationTester(compose).apply {
-            setContent {
-                val vm = viewModel<JournalViewModel> { JournalViewModel(container) }
-                InShapeTheme { RoutineProposalScreen(data, workout, vm) {} }
-            }
-        }
     }
 
     @Test fun periodCalendarDropsAnEndEarlierThanTheFallbackStart() {
@@ -265,7 +204,10 @@ class RedesignEditorInteractionTest : RedesignInteractionFixture() {
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(ui(R.string.exercise_photo)).fetchSemanticsNodes().size >= 2 }
         compose.onAllNodesWithContentDescription(ui(R.string.exercise_photo)).onFirst().performScrollTo().performClick()
         compose.onNodeWithContentDescription(ui(R.string.close_photo)).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Lisää kuva").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Lisää kuva").assertDoesNotExist()
         compose.onNodeWithContentDescription(ui(R.string.photo_options)).performScrollTo().performClick()
+        compose.onNodeWithText("Vaihda kuva").assertDoesNotExist()
         click(ui(R.string.remove_photo))
         click(ui(R.string.cancel))
         assertEquals(1, snapshot().photos.count { it.exerciseId == id })
@@ -274,7 +216,7 @@ class RedesignEditorInteractionTest : RedesignInteractionFixture() {
         click(ui(R.string.remove))
         compose.waitUntil(10_000) {
             snapshot().photos.none { it.exerciseId == id } &&
-                compose.onAllNodesWithText(ui(R.string.no_photo)).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithContentDescription(ui(R.string.exercise_photo)).fetchSemanticsNodes().size == 1
         }
     }
 

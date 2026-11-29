@@ -33,6 +33,16 @@ fun parseDecimalInput(raw: String): NumericInputResult {
 internal fun parseWholeMinutesToSeconds(minutes: String): Long? =
     minutes.toLongOrNull()?.takeIf { it > 0 && it <= Long.MAX_VALUE / 60 }?.times(60)
 
+internal class InvalidWorkoutInput(val workoutId: String, val itemId: String, val setId: String?, text: Int, cause: Throwable? = null) :
+    UiException(text) {
+    init {
+        if (cause != null) initCause(cause)
+    }
+}
+
+internal val SessionSet.hasEnteredValues: Boolean
+    get() = completedAt == null && ((loadEntered && rawLoad.isNotBlank()) || (repsEntered && rawReps.isNotBlank()))
+
 fun validatedSetValues(load: String, reps: String): Pair<String?, Int?> {
     val weight = when (val parsed = parseDecimalInput(load)) {
         NumericInputResult.Missing -> null

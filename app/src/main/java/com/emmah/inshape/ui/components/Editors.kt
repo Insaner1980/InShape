@@ -134,7 +134,7 @@ internal fun EditorSheet(title: String, onDismiss: () -> Unit, modifier: Modifie
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         ),
-        containerColor = colors.background,
+        containerColor = colors.surface,
         contentColor = colors.text,
         scrimColor = colors.scrim,
         dragHandle = { BottomSheetDefaults.DragHandle(color = colors.divider) }
@@ -165,7 +165,7 @@ internal fun ScrollableEditorSheet(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         ),
-        containerColor = InShapeTheme.colors.background
+        containerColor = InShapeTheme.colors.surface
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.screenPadding),
@@ -212,13 +212,14 @@ fun ConfirmDialog(
     destructive: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dismissLabel: String = stringResource(R.string.cancel)
 ) {
     if (!destructive) {
         EditorSheet(title, onDismiss, modifier) {
             if (message != null) Text(message)
             ActionRow(Modifier.align(Alignment.End)) {
-                DialogAction(stringResource(R.string.cancel), onDismiss)
+                DialogAction(dismissLabel, onDismiss)
                 DialogAction(confirm, onConfirm)
             }
         }
@@ -230,6 +231,6 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = message?.let { { Text(it) } },
         confirmButton = { DialogAction(confirm, onConfirm, destructive = destructive) },
-        dismissButton = { DialogAction(stringResource(R.string.cancel), onDismiss) }
+        dismissButton = { DialogAction(dismissLabel, onDismiss) }
     )
 }

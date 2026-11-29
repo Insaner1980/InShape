@@ -1,0 +1,5 @@
+<resources>
+    <color name="splash_canvas">#0D0D0E</color>
+    <color name="splash_steel">#F5F5F6</color>
+    <color name="splash_pulse">#FF645A</color>
+</resources>

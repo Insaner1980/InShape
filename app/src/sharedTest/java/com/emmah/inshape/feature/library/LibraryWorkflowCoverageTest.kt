@@ -1,8 +1,11 @@
 package com.emmah.inshape.feature.library
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +24,55 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LibraryWorkflowCoverageTest : RedesignInteractionFixture() {
+    @Test fun libraryPlusOpensTheOrdinaryEditorWithoutCreatingUntouchedRecords() {
+        launch("Empty", "Library")
+        compose.onNodeWithContentDescription(ui(R.string.new_routine)).performClick()
+        compose.onNodeWithText(ui(R.string.routine_details)).assertExists()
+        click(ui(R.string.cancel))
+        compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
+        assertTrue(snapshot().routines.isEmpty())
+
+        click(ui(R.string.exercises))
+        val libraryBeforeEditing = snapshot().exercises
+        compose.onNodeWithContentDescription(ui(R.string.new_exercise)).performClick()
+        compose.onNode(hasText(ui(R.string.exercise_name)) and hasSetTextAction()).assertExists()
+        compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
+        assertEquals(libraryBeforeEditing, snapshot().exercises)
+    }
+
+    @Test fun routineAutosaveDistinguishesInvalidAndPersistedRevisionsBeforeLeaving() {
+        val routineId = DemoFixtures.routineId
+        launch("LibraryRoutineExpanded", "Library")
+        val before = snapshot()
+        val original = before.routines.single { it.id == routineId }
+        click(original.title)
+        compose.onNodeWithText(ui(R.string.routine_saved)).assertExists()
+        fun details() {
+            compose.onNodeWithContentDescription(ui(R.string.routine_options)).performClick()
+            click(ui(R.string.edit_details))
+        }
+        val saveDetails = compose.onNode(hasText(ui(R.string.done)) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+        details()
+        enter(R.string.estimated_minutes_optional, "0")
+        saveDetails.performClick()
+        compose.onNodeWithText(ui(R.string.positive_duration)).assertExists()
+        compose.onNodeWithText(ui(R.string.routine_saved)).assertDoesNotExist()
+        compose.onNode(hasText(ui(R.string.start_routine)) and hasClickAction()).assertIsNotEnabled()
+        details()
+        enter(R.string.estimated_minutes_optional, "55")
+        saveDetails.performClick()
+        click(ui(R.string.done))
+
+        awaitWrite { snapshot().routines.single { it.id == routineId }.durationMinutes == 55 }
+        val after = snapshot()
+        assertEquals(before.active?.row?.id, after.active?.row?.id)
+        assertEquals(before.workouts.map { it.id }.toSet(), after.workouts.map { it.id }.toSet())
+        click(original.title)
+        compose.onNodeWithText(ui(R.string.routine_saved)).assertExists()
+        assertTrue(snapshot().drafts.none { it.id == "routine:$routineId" })
+    }
+
     @Test fun exerciseSearchCombinesNameAndLocationBeforeFilteringFavorites() {
         val favorite = Exercise(name = "Fixture row", location = "Home", favorite = true)
         val plain = Exercise(name = "Fixture pull", location = "Home")

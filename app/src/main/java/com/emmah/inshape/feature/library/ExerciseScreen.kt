@@ -1,37 +1,25 @@
 package com.emmah.inshape.feature.library
 
 import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +35,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,10 +58,10 @@ import com.emmah.inshape.data.WorkoutItem
 import com.emmah.inshape.feature.workout.itemSummary
 import com.emmah.inshape.feature.workout.machineSettingsSummary
 import com.emmah.inshape.media.PhotoStore
-import com.emmah.inshape.ui.UiException
 import com.emmah.inshape.ui.components.ActionRow
 import com.emmah.inshape.ui.components.AppMenu
 import com.emmah.inshape.ui.components.ConfirmDialog
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.EmptyState
 import com.emmah.inshape.ui.components.KeyValueRow
 import com.emmah.inshape.ui.components.ListCard
@@ -91,7 +78,6 @@ import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.LightColors
-import com.emmah.inshape.ui.theme.hasArtworkColumns
 import com.emmah.inshape.ui.theme.shortDate
 import java.time.LocalDate
 
@@ -119,31 +105,11 @@ fun ExerciseScreen(
         Page(modifier, topBar = { PushedHeader(onBack) }) { EmptyState(stringResource(R.string.exercise_missing)) }
         return
     }
+    val guide = (historical?.plan?.catalogExerciseId ?: data.programLinks.firstOrNull { it.exerciseId == id }?.catalogExerciseId)
+        ?.takeIf { com.emmah.inshape.feature.program.programArtwork(it) != null }
     val photos = data.photos.filter { it.exerciseId == id }
-    var selectedId by remember(id) { mutableStateOf<String?>(null) }
-    val selected = photos.find { it.id == selectedId } ?: photos.firstOrNull()
-    var fullPhoto by remember { mutableStateOf<PhotoAsset?>(null) }
     var removal by remember { mutableStateOf<PhotoAsset?>(null) }
     var linkError by remember { mutableStateOf<String?>(null) }
-    var replacement by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    val picker =
-        rememberLauncherForActivityResult(
-            ActivityResultContracts.PickMultipleVisualMedia(20)
-        ) { uris ->
-            vm.importExercisePhotos(id, uris)
-        }
-    val replace =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            val assetId = replacement
-            if (uri != null &&
-                assetId != null
-            ) {
-                vm.write { vm.container.photos.replacePhoto(assetId, uri) }
-            }
-            replacement = null
-        }
-    var photoMenu by remember { mutableStateOf(false) }
-    val pickPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Page(modifier, topBar = {
         PushedHeader(onBack, trailingText = true) {
             if (exercise !=
@@ -161,84 +127,23 @@ fun ExerciseScreen(
             TextAction(stringResource(R.string.edit), onEdit, icon = Icons.Outlined.Edit, enabled = exercise != null)
         }
     }) {
-        Text(
-            (historical?.name ?: exercise!!.name).exerciseDisplayName(LocalContext.current),
-            style = MaterialTheme.typography.headlineLarge
-        )
-        val guide = historical?.plan?.catalogExerciseId ?: data.programLinks.firstOrNull { it.exerciseId == id }?.catalogExerciseId
-        if (guide != null && com.emmah.inshape.feature.program.programArtwork(guide) != null) {
+        DisplayHeading((historical?.name ?: exercise!!.name).exerciseDisplayName(LocalContext.current))
+        if (guide != null) {
             OutlineButton(stringResource(R.string.movement_guide), { onGuide(guide) })
         }
-        com.emmah.inshape.feature.assistant.AssistantMemories(data.assistantMemories.filter { it.exerciseId == id }, vm)
         ActionRow {
             listOfNotNull(
                 exercise?.muscles?.takeIf { it.isNotBlank() },
                 (historical?.category ?: exercise?.category)?.categoryLabel(LocalContext.current)
             ).forEach { Pill(it) }
         }
-        if (selected !=
-            null
-        ) {
-            Box(Modifier.fillMaxWidth()) {
-                PhotoImage(
-                    selected,
-                    vm.container.photos,
-                    Modifier.fillMaxWidth().aspectRatio(Dimens.PHOTO_ASPECT).clip(InShapeShapes.card)
-                        .clickable(onClickLabel = stringResource(R.string.view_full_photo)) { fullPhoto = selected }
-                )
-                Box(Modifier.align(Alignment.TopEnd).padding(Dimens.innerSmall)) {
-                    Surface(shape = InShapeShapes.pill, color = InShapeTheme.colors.background) {
-                        IconButton({ photoMenu = true }, Modifier.size(Dimens.touch)) {
-                            Icon(Icons.Outlined.MoreVert, stringResource(R.string.photo_options))
-                        }
-                    }
-                    AppMenu(photoMenu, { photoMenu = false }) {
-                        MenuAction(stringResource(R.string.replace_photo), Icons.Outlined.PhotoCamera, {
-                            photoMenu = false
-                            replacement = selected.id
-                            replace.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        })
-                        MenuAction(stringResource(R.string.remove_photo), Icons.Outlined.Delete, {
-                            photoMenu = false
-                            removal = selected
-                        }, destructive = true)
-                    }
-                }
-            }
-        } else {
-            val artwork = if (historical != null) {
-                equipmentArtwork(historical.equipmentName, historical.name)
-            } else {
-                exercise?.let { equipmentArtwork(it.equipmentName, it.name) }
-            }?.drawable ?: R.drawable.art_exercises_exercise_equipment
-            ExercisePhotoPlaceholder(artwork, exercise != null, pickPhoto)
-        }
-        if (photos.isNotEmpty()) {
-            ActionRow {
-                photos.forEach { photo ->
-                    PhotoImage(
-                        photo,
-                        vm.container.photos,
-                        Modifier.size(Dimens.photoThumbnail).clip(InShapeShapes.field).clickable {
-                            selectedId =
-                                photo.id
-                        }
-                    )
-                }
-                if (exercise != null) {
-                    Surface(
-                        pickPhoto,
-                        Modifier.size(Dimens.photoThumbnail),
-                        shape = InShapeShapes.field,
-                        border = BorderStroke(Dimens.line, InShapeTheme.colors.outline)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Add, stringResource(R.string.add_photo))
-                        }
-                    }
-                }
-            }
-        }
+        ExercisePhotos(
+            historical?.equipmentName ?: exercise?.equipmentName.orEmpty(),
+            historical?.name ?: exercise!!.name,
+            photos,
+            vm.container.photos,
+            onRemove = { removal = it }
+        )
         val none = stringResource(R.string.none)
         SectionHeader(stringResource(R.string.machine_settings))
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
@@ -283,19 +188,6 @@ fun ExerciseScreen(
         }
         ExerciseHistory(id, data, onChart, onWorkout)
     }
-    fullPhoto?.let { photo ->
-        Dialog(
-            onDismissRequest = { fullPhoto = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
-            Column(Modifier.fillMaxSize().background(LightColors.ink).safeDrawingPadding()) {
-                IconButton({ fullPhoto = null }, Modifier.size(Dimens.touch)) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.close_photo), tint = LightColors.onInk)
-                }
-                PhotoImage(photo, vm.container.photos, Modifier.fillMaxWidth().weight(1f), maxSize = 2048)
-            }
-        }
-    }
     removal?.let { photo ->
         ConfirmDialog(stringResource(R.string.remove_photo_question), null, stringResource(R.string.remove), destructive = true, {
             vm.write { vm.container.photos.removePhoto(photo.id) }
@@ -306,36 +198,78 @@ fun ExerciseScreen(
 }
 
 @Composable
-private fun ExercisePhotoPlaceholder(@DrawableRes artwork: Int, canAddPhoto: Boolean, onAdd: () -> Unit) {
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.photoPlaceholder)
-            .clip(InShapeShapes.card).background(ArtworkWash.Equipment.brush()).padding(Dimens.inner),
-        contentAlignment = Alignment.Center
-    ) {
-        val prompt: @Composable () -> Unit = {
-            Icon(Icons.Outlined.AddAPhoto, null, Modifier.size(Dimens.iconLarge))
-            Text(stringResource(R.string.no_photo), color = InShapeTheme.colors.textSecondary)
-            OutlineButton(stringResource(R.string.add_photo), onAdd, enabled = canAddPhoto)
-        }
-        if (hasArtworkColumns()) {
-            val artSize = minOf(Dimens.exercisePhotoArtworkWidth, maxWidth * .4f, maxWidth - Dimens.artworkTextMinWidth)
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.itemGap),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
-                    prompt()
+internal fun ExercisePhotos(
+    equipmentName: String,
+    exerciseName: String,
+    photos: List<PhotoAsset>,
+    store: PhotoStore,
+    modifier: Modifier = Modifier,
+    onRemove: ((PhotoAsset) -> Unit)? = null
+) {
+    var selectedId by remember(photos.firstOrNull()?.exerciseId) { mutableStateOf<String?>(null) }
+    val selected = photos.find { it.id == selectedId } ?: photos.firstOrNull()
+    var fullPhoto by remember { mutableStateOf<PhotoAsset?>(null) }
+    var photoMenu by remember { mutableStateOf(false) }
+    if (selected != null) {
+        Box(modifier.fillMaxWidth()) {
+            PhotoImage(
+                selected,
+                store,
+                Modifier.fillMaxWidth().clip(InShapeShapes.card)
+                    .clickable(onClickLabel = stringResource(R.string.view_full_photo)) { fullPhoto = selected }
+            )
+            if (onRemove != null) {
+                Box(Modifier.align(Alignment.TopEnd).padding(Dimens.innerSmall)) {
+                    Surface(shape = InShapeShapes.pill, color = InShapeTheme.colors.background) {
+                        IconButton({ photoMenu = true }, Modifier.size(Dimens.touch)) {
+                            Icon(Icons.Outlined.MoreVert, stringResource(R.string.photo_options))
+                        }
+                    }
+                    AppMenu(photoMenu, { photoMenu = false }) {
+                        MenuAction(stringResource(R.string.remove_photo), Icons.Outlined.Delete, {
+                            photoMenu = false
+                            onRemove(selected)
+                        }, destructive = true)
+                    }
                 }
-                Image(painterResource(artwork), null, Modifier.size(artSize))
             }
-        } else {
+        }
+    } else {
+        val artwork = equipmentArtwork(equipmentName, exerciseName)?.drawable ?: R.drawable.art_exercises_exercise_equipment
+        val painter = painterResource(artwork)
+        Image(
+            painter,
+            stringResource(R.string.exercise_photo),
+            modifier.fillMaxWidth().aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
+                .clip(InShapeShapes.card).background(ArtworkWash.Equipment.brush())
+        )
+    }
+    if (photos.size > 1 || (onRemove != null && photos.isNotEmpty())) {
+        ActionRow {
+            photos.forEach { photo ->
+                PhotoImage(
+                    photo,
+                    store,
+                    Modifier.size(Dimens.photoThumbnail).clip(InShapeShapes.field).clickable {
+                        selectedId = photo.id
+                    }
+                )
+            }
+        }
+    }
+    fullPhoto?.let { photo ->
+        Dialog(
+            onDismissRequest = { fullPhoto = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)
+                Modifier.fillMaxSize().background(LightColors.ink).safeDrawingPadding(),
+                verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
             ) {
-                Image(painterResource(artwork), null, Modifier.size(Dimens.exercisePhotoCompactArtwork))
-                prompt()
+                IconButton({ fullPhoto = null }, Modifier.size(Dimens.touch)) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.close_photo), tint = LightColors.onInk)
+                }
+                PhotoImage(photo, store, Modifier.fillMaxWidth().weight(1f), maxSize = 2048)
             }
         }
     }
@@ -387,18 +321,15 @@ private fun ExerciseHistory(id: String, data: JournalSnapshot, onChart: () -> Un
     })
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
         val history = data.history.mapNotNull { workout ->
-            workout.items.find {
-                it.row.exerciseId ==
-                    id &&
-                    it.hasPerformedWork
-            }?.let { workout to it }
+            val items = workout.items.filter { it.row.exerciseId == id && it.hasPerformedWork }
+            if (items.isEmpty()) null else workout to items
         }
         if (history.isEmpty()) Text(stringResource(R.string.no_performed_exercise))
         Column {
             history.sortedWith(
-                compareByDescending<Pair<Workout, WorkoutItem>> { it.first.row.journalDate }
+                compareByDescending<Pair<Workout, List<WorkoutItem>>> { it.first.row.journalDate }
                     .thenByDescending { it.first.row.createdAt }
-            ).take(5).forEach { (workout, item) ->
+            ).take(5).forEach { (workout, items) ->
                 Column(
                     Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.view_workout)) {
                         onWorkout(workout.row.id)
@@ -409,29 +340,13 @@ private fun ExerciseHistory(id: String, data: JournalSnapshot, onChart: () -> Un
                         color = InShapeTheme.colors.textSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Text(itemSummary(LocalContext.current, item), style = MaterialTheme.typography.titleMedium)
+                    items.forEach { item ->
+                        Text(itemSummary(LocalContext.current, item), style = MaterialTheme.typography.titleMedium)
+                    }
                 }
                 HorizontalDivider()
             }
         }
-    }
-}
-
-internal fun JournalViewModel.importExercisePhotos(exerciseId: String, uris: List<Uri>) {
-    if (uris.isEmpty()) return
-    // The write queue retries this closure after earlier photos have already been committed.
-    var nextPhoto = 0
-    var rejected = 0
-    write {
-        while (nextPhoto < uris.size) {
-            try {
-                container.photos.importPhoto(exerciseId, uris[nextPhoto])
-            } catch (_: IllegalArgumentException) {
-                rejected++
-            }
-            nextPhoto++
-        }
-        if (rejected > 0) throw UiException(R.plurals.photo_import_failed, quantity = rejected)
     }
 }
 
@@ -450,17 +365,15 @@ fun PhotoImage(asset: PhotoAsset, store: PhotoStore, modifier: Modifier = Modifi
         }
     }
     val (bitmap, failed) = result
-    if (bitmap !=
-        null
-    ) {
+    if (bitmap != null) {
         Image(
             bitmap.asImageBitmap(),
             stringResource(R.string.exercise_photo),
-            modifier,
+            modifier.aspectRatio(bitmap.width.toFloat() / bitmap.height),
             contentScale = ContentScale.Fit
         )
     } else {
-        Surface(modifier, color = InShapeTheme.colors.surface) {
+        Surface(modifier.aspectRatio(Dimens.PHOTO_ASPECT), color = InShapeTheme.colors.surface) {
             Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Text(
                     if (failed) stringResource(R.string.photo_load_failed) else stringResource(R.string.loading_photo)

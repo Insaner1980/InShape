@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -54,6 +56,23 @@ fun HeaderIconButton(
     } else {
         IconButton(onClick, modifier.size(Dimens.touch), enabled = enabled) {
             Icon(icon, label, Modifier.size(Dimens.icon))
+        }
+    }
+}
+
+@Composable
+internal fun HeaderAddButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val colors = InShapeTheme.colors
+    Surface(
+        onClick,
+        Modifier.size(Dimens.touch),
+        shape = InShapeShapes.field,
+        color = if (enabled) colors.ink else colors.surfaceStrong,
+        contentColor = if (enabled) colors.onInk else colors.textTertiary,
+        enabled = enabled
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Add, label, Modifier.size(Dimens.icon))
         }
     }
 }

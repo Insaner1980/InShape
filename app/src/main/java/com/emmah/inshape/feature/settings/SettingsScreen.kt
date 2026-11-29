@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -77,13 +76,7 @@ import java.time.format.TextStyle
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(
-    data: JournalSnapshot,
-    vm: JournalViewModel,
-    modifier: Modifier = Modifier,
-    onAssistant: (() -> Unit)? = null,
-    onExport: () -> Unit = {}
-) {
+fun SettingsScreen(data: JournalSnapshot, vm: JournalViewModel, modifier: Modifier = Modifier, onExport: () -> Unit = {}) {
     val context = LocalContext.current
     val preferences = data.preferences
     val scheduler = remember(context) { ReminderScheduler(context) }
@@ -100,17 +93,6 @@ fun SettingsScreen(
         notificationsAllowed = scheduler.allowed()
     }
     Page(modifier) {
-        if (onAssistant != null) {
-            ListCard {
-                item {
-                    ListRow(
-                        stringResource(R.string.assistant),
-                        subtitle = stringResource(R.string.assistant_connection),
-                        onClick = onAssistant
-                    )
-                }
-            }
-        }
         SectionHeader(stringResource(R.string.goals_and_reminders))
         ListCard {
             item {

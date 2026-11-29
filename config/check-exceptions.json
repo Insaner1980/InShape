@@ -121,23 +121,6 @@
       ]
     },
     {
-      "id": "inshape-workout-review-draft-identity",
-      "tool": "mobsfscan",
-      "rule": "android_kotlin_hardcoded",
-      "scope": "app/src/main/java/com/emmah/inshape/feature/assistant/AssistantReview.kt",
-      "reason": "The key identifies local assistant review state for a workout item using the workout and item IDs.",
-      "owner": "InShape maintainers",
-      "added": "2026-11-23",
-      "expires": "2027-11-23",
-      "tracking": "Android check: verified against the source and test fixtures",
-      "sourcePath": "app/src/main/java/com/emmah/inshape/feature/assistant/AssistantReview.kt",
-      "selector": "val key = \"workout:${workout.row.id}:${item.row.id}\"",
-      "findingPath": "app/src/main/java/com/emmah/inshape/feature/assistant/AssistantReview.kt",
-      "findingSelectors": [
-        "key = \"workout:${workout.row.id}:${item.row.id}\""
-      ]
-    },
-    {
       "id": "inshape-exercise-editor-submission-identity",
       "tool": "mobsfscan",
       "rule": "android_kotlin_hardcoded",
@@ -220,8 +203,32 @@
       "selector": "private fun createLegacyDatabase(",
       "findingPath": "app/src/test/java/com/emmah/inshape/data/ProgramMigrationTest.kt",
       "findingSelectors": [
-        "android.database.sqlite",
-        "execSQL("
+        "legacy.execSQL( \"INSERT INTO Exercise VALUES(?, ?, '', 'Machine', '', 'Gym', 0, 0, '', '', ?, '', 'kg', '[]', '[]', '[]')\", arrayOf(\"old-exercise\", \"Legacy leg press\", \"actual-machine\") )",
+        "legacy.execSQL( \"INSERT INTO EditorDraft VALUES('finish:fixture', 'finish', '{}', '2026-11-20T08:00:00Z', 1)\" )",
+        "legacy.execSQL( \"INSERT INTO WorkoutEntity(id,title,kind,state,journalDate,zoneId,durationSource,timingNeedsReview,timingConfirmed,\" + \"note,revision,createdAt,modifiedAt) VALUES('old-workout','Legacy','LIVE','COMPLETED','2026-11-20','UTC',\" + \"'UNKNOWN',0,0,'',1,'2026-11-20T08:00:00Z','2026-11-20T08:00:00Z')\" )",
+        "legacy.execSQL( \"INSERT INTO SessionItem(id,workoutId,exerciseId,equipmentId,name,equipmentName,category,basis,setup,position,\" + \"disposition,note,discomfort,mode) VALUES('old-item','old-workout','old-exercise','actual-machine','Leg press','',\" + \"'Machine','kg','',0,'DONE','',0,'SETS')\" )",
+        "legacy.execSQL( \"INSERT INTO SessionSet VALUES('old-set', 'old-item', 0, '35', 12, '42,5', '12', '42.5', 12, '2026-11-20T08:00:00Z')\" )",
+        "legacy.execSQL( \"INSERT INTO Exercise VALUES(?, ?, '', 'Machine', '', 'Gym', 0, 0, '', '', ?, '', 'kg', '[]', '[]', '[]')\", arrayOf(id, exerciseName, \"equipment-$id\") )",
+        "legacy.execSQL(\"INSERT INTO ProgramEnrollment VALUES(1, 'saved-id', 'program', 1, '2026-11-20', 3, 1)\")",
+        "legacy.execSQL(\"INSERT INTO ProgramExerciseLink VALUES('machine_chest_press', ?)\", arrayOf(custom))",
+        "legacy.execSQL( \"INSERT INTO Exercise VALUES('exercise','Leg press','','Machine','','Gym',0,0,'','','equipment','','kg','[]','[]','[]')\" )",
+        "legacy.execSQL( \"INSERT INTO WorkoutEntity(id,title,kind,state,activeKey,journalDate,zoneId,durationSeconds,durationSource,\" + \"timingNeedsReview,timingConfirmed,note,revision,createdAt,modifiedAt) VALUES(?,'Gym','LIVE',?,?,\" + \"'2026-11-20','UTC',1800,'MANUAL',0,0,'Original note',1,?,?)\", arrayOf<Any?>(id, if (id == \"active\") \"ACTIVE\" else \"COMPLETED\", 1.takeIf { id == \"active\" }, time, time) )",
+        "legacy.execSQL( \"INSERT INTO SessionItem(id,workoutId,exerciseId,equipmentId,name,equipmentName,category,basis,setup,position,\" + \"disposition,note,discomfort,mode) \" + \"VALUES(?,?,'exercise','equipment','Leg press','','Machine','kg','',0,?,'',0,'SETS')\", arrayOf(\"$id-item\", id, if (id == \"active\") \"PLANNED\" else \"DONE\") )",
+        "legacy.execSQL( \"INSERT INTO SessionSet(id,itemId,position,suggestedLoad,suggestedReps,rawLoad,rawReps,load,reps,completedAt) \" + \"VALUES(?,?,0,'20',12,'20','12',?,?,?)\", arrayOf<Any?>( \"$id-set\", \"$id-item\", \"20\".takeIf { id == \"recorded\" }, 12.takeIf { id == \"recorded\" }, time.takeIf { id == \"recorded\" } ) )",
+        "legacy.execSQL( \"INSERT INTO ProgramDayOverride VALUES(1,'fixture',?,?)\", arrayOf(day.id, Json.encodeToString(day)) )",
+        "legacy.execSQL(\"INSERT INTO AssistantDraft VALUES('workout','draft','Review text',NULL)\")",
+        "legacy.execSQL(\"INSERT INTO AssistantReceipt VALUES('receipt','digest','workout','[]')\")",
+        "legacy.execSQL(\"INSERT INTO AssistantMemory VALUES('memory','preference',NULL,'Review note',NULL,NULL,1)\")",
+        "legacy.execSQL( \"INSERT INTO WorkoutEntity(id,title,kind,state,journalDate,zoneId,durationSeconds,durationSource,\" + \"timingNeedsReview,timingConfirmed,note,revision,createdAt,modifiedAt,timedVisit) \" + \"VALUES('workout','Gym','LIVE','COMPLETED','2026-11-20','UTC',20,'MANUAL',\" + \"0,0,'Saved workout',1,'2026-11-20T08:00:00Z','2026-11-20T08:00:00Z',1)\" )",
+        "legacy.execSQL(\"INSERT INTO MusicSource VALUES(0, 'content://fixture/music')\")",
+        "legacy.execSQL( \"INSERT INTO MusicTrack(id,tree,uri,title,artist,durationMs,available) \" + \"VALUES('track','content://fixture/music','content://fixture/song','Name','Artist',3000,1)\" )",
+        "legacy.execSQL(\"INSERT INTO MusicPlaylist VALUES('playlist', 'Playlist')\")",
+        "legacy.execSQL(\"INSERT INTO MusicMembership VALUES('playlist', 'track', 0)\")",
+        "legacy.execSQL(\"UPDATE MusicTrack SET energy='calm' WHERE id='track'\")",
+        "legacy.execSQL(\"INSERT INTO PlaylistReceipt VALUES('receipt','digest','playlist')\")",
+        "legacy.execSQL(\"INSERT INTO ListeningEvent VALUES('event','track','workout','2026-11-20T08:00:00Z',10000)\")",
+        "db.execSQL(field.getValue(\"createSql\").jsonPrimitive.content.replace(\"\\${TABLE_NAME}\", table))",
+        "(database.getValue(\"setupQueries\") as JsonArray).forEach { db.execSQL(it.jsonPrimitive.content) }"
       ]
     },
     {
@@ -238,8 +245,101 @@
       "selector": "CREATE TRIGGER fail_restore",
       "findingPath": "app/src/androidTest/java/com/emmah/inshape/transfer/RestoreRecoveryTest.kt",
       "findingSelectors": [
-        "android.database.sqlite",
-        "execSQL("
+        "target.database.openHelper.writableDatabase.execSQL( \"CREATE TRIGGER fail_restore BEFORE INSERT ON Exercise WHEN NEW.name='Incoming' BEGIN \" + \"SELECT RAISE(ABORT, 'Injected storage failure'); END\" )",
+        "target.database.openHelper.writableDatabase .execSQL(\"DROP TRIGGER fail_restore\")"
+      ]
+    },
+    {
+      "id": "inshape-journal-migration-sql",
+      "tool": "mobsfscan",
+      "rule": "android_kotlin_sql_raw_query",
+      "scope": "app/src/main/java/com/emmah/inshape/data/JournalMigration.kt",
+      "reason": "The Room migrations use fixed schema SQL. The exercise rename uses a constant statement with bound values.",
+      "owner": "InShape maintainers",
+      "added": "2026-11-27",
+      "expires": "2027-11-27",
+      "tracking": "Android check review on 2026-11-27",
+      "sourcePath": "app/src/main/java/com/emmah/inshape/data/JournalMigration.kt",
+      "selector": "internal val journalMigration1To2",
+      "findingPath": "app/src/main/java/com/emmah/inshape/data/JournalMigration.kt",
+      "findingSelectors": [
+        "db.execSQL(\"ALTER TABLE RoutineItem ADD COLUMN plan TEXT\")",
+        "db.execSQL(\"ALTER TABLE WorkoutEntity ADD COLUMN program TEXT\")",
+        "db.execSQL(\"ALTER TABLE SessionItem ADD COLUMN plan TEXT\")",
+        "db.execSQL(\"ALTER TABLE SessionSet ADD COLUMN plannedReps TEXT\")",
+        "db.execSQL(\"ALTER TABLE SessionSet ADD COLUMN rir INTEGER\")",
+        "db.execSQL(\"ALTER TABLE SessionSet ADD COLUMN perSide INTEGER\")",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS ProgramEnrollment (slot INTEGER NOT NULL PRIMARY KEY, id TEXT NOT NULL, \" + \"programId TEXT NOT NULL, catalogVersion INTEGER NOT NULL, baselineDate TEXT NOT NULL, \" + \"phaseWeek INTEGER NOT NULL, nextDayIndex INTEGER NOT NULL)\" )",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS ProgramExerciseLink (catalogExerciseId TEXT NOT NULL, exerciseId TEXT NOT NULL, \" + \"PRIMARY KEY(catalogExerciseId, exerciseId))\" )",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS AssistantDraft (`key` TEXT NOT NULL PRIMARY KEY, id TEXT NOT NULL, \" + \"input TEXT NOT NULL, review TEXT)\" )",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS AssistantReceipt (id TEXT NOT NULL PRIMARY KEY, digest TEXT NOT NULL, \" + \"targetId TEXT NOT NULL, resultIds TEXT NOT NULL)\" )",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS AssistantMemory (id TEXT NOT NULL PRIMARY KEY, kind TEXT NOT NULL, exerciseId TEXT, \" + \"text TEXT NOT NULL, creationWorkoutId TEXT, acknowledgedAt TEXT, revision INTEGER NOT NULL)\" )",
+        "db.execSQL(\"UPDATE Exercise SET name = ? WHERE id = ? AND name = ?\", arrayOf(newName, id, oldName))",
+        "db.execSQL( \"CREATE TABLE ProgramDayOverride (catalogVersion INTEGER NOT NULL, programId TEXT NOT NULL, \" + \"dayId TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY(catalogVersion, programId, dayId))\" )",
+        "db.execSQL(\"ALTER TABLE WorkoutEntity ADD COLUMN timedVisit INTEGER NOT NULL DEFAULT 0\")",
+        "db.execSQL(\"ALTER TABLE SessionSet ADD COLUMN loadEntered INTEGER NOT NULL DEFAULT 0\")",
+        "db.execSQL(\"ALTER TABLE SessionSet ADD COLUMN repsEntered INTEGER NOT NULL DEFAULT 0\")",
+        "db.execSQL(\"DROP TABLE AssistantDraft\")",
+        "db.execSQL(\"DROP TABLE AssistantReceipt\")",
+        "db.execSQL(\"DROP TABLE AssistantMemory\")"
+      ]
+    },
+    {
+      "id": "inshape-music-migration-sql",
+      "tool": "mobsfscan",
+      "rule": "android_kotlin_sql_raw_query",
+      "scope": "app/src/main/java/com/emmah/inshape/feature/music/MusicMigration.kt",
+      "reason": "The Room migrations execute fixed schema SQL without incorporating external input.",
+      "owner": "InShape maintainers",
+      "added": "2026-11-27",
+      "expires": "2027-11-27",
+      "tracking": "Android check review on 2026-11-27",
+      "sourcePath": "app/src/main/java/com/emmah/inshape/feature/music/MusicMigration.kt",
+      "selector": "internal val musicMigration1To2",
+      "findingPath": "app/src/main/java/com/emmah/inshape/feature/music/MusicMigration.kt",
+      "findingSelectors": [
+        "db.execSQL(\"ALTER TABLE MusicTrack ADD COLUMN energy TEXT\")",
+        "db.execSQL(\"ALTER TABLE MusicTrack ADD COLUMN contentFingerprint TEXT\")",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS ListeningEvent (id TEXT NOT NULL PRIMARY KEY, trackId TEXT NOT NULL, \" + \"workoutId TEXT, startedAt TEXT NOT NULL, playedMs INTEGER NOT NULL)\" )",
+        "db.execSQL(\"CREATE INDEX IF NOT EXISTS index_ListeningEvent_workoutId ON ListeningEvent(workoutId)\")",
+        "db.execSQL( \"CREATE TABLE IF NOT EXISTS PlaylistReceipt (id TEXT NOT NULL PRIMARY KEY, digest TEXT NOT NULL, playlistId TEXT NOT NULL)\" )",
+        "db.execSQL(\"DROP TABLE ListeningEvent\")",
+        "db.execSQL(\"DROP TABLE PlaylistReceipt\")"
+      ]
+    },
+    {
+      "id": "inshape-music-folder-scan-fixture-sql",
+      "tool": "mobsfscan",
+      "rule": "android_kotlin_sql_raw_query",
+      "scope": "app/src/test/java/com/emmah/inshape/feature/music/MusicFolderScanTest.kt",
+      "reason": "The folder scan test updates its test database using a constant statement with a bound track ID.",
+      "owner": "InShape maintainers",
+      "added": "2026-11-27",
+      "expires": "2027-11-27",
+      "tracking": "Android check review on 2026-11-27",
+      "sourcePath": "app/src/test/java/com/emmah/inshape/feature/music/MusicFolderScanTest.kt",
+      "selector": "legacy.execSQL(\"UPDATE MusicTrack SET energy",
+      "findingPath": "app/src/test/java/com/emmah/inshape/feature/music/MusicFolderScanTest.kt",
+      "findingSelectors": [
+        "legacy.execSQL(\"UPDATE MusicTrack SET energy = 'steady' WHERE id = ?\", arrayOf(tagged.id))"
+      ]
+    },
+    {
+      "id": "inshape-storage-read-failure-fixture-sql",
+      "tool": "mobsfscan",
+      "rule": "android_kotlin_sql_raw_query",
+      "scope": "app/src/test/java/com/emmah/inshape/transfer/StorageRecoveryTest.kt",
+      "reason": "The Robolectric restoration test uses fixed trigger statements to simulate a read failure and verify rollback and retry.",
+      "owner": "InShape maintainers",
+      "added": "2026-11-27",
+      "expires": "2027-11-27",
+      "tracking": "Android check review on 2026-11-27",
+      "sourcePath": "app/src/test/java/com/emmah/inshape/transfer/StorageRecoveryTest.kt",
+      "selector": "CREATE TRIGGER fail_restore_read",
+      "findingPath": "app/src/test/java/com/emmah/inshape/transfer/StorageRecoveryTest.kt",
+      "findingSelectors": [
+        "database.execSQL( \"CREATE TRIGGER fail_restore_read AFTER INSERT ON Exercise WHEN NEW.name = 'Incoming' BEGIN \" + \"UPDATE Exercise SET settings = 'null' WHERE id = NEW.id; END\" )",
+        "database.execSQL(\"DROP TRIGGER fail_restore_read\")"
       ]
     },
     {

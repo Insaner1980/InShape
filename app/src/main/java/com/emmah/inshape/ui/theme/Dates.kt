@@ -11,6 +11,7 @@ internal val finnishLocale: Locale = Locale.forLanguageTag("fi-FI")
 
 private val longDateFormat = DateTimeFormatter.ofPattern("cccc d.M.uuuu", finnishLocale)
 private val shortDateFormat = DateTimeFormatter.ofPattern("EEE d.M.", finnishLocale)
+private val todaySubtitleFormat = DateTimeFormatter.ofPattern("cccc d.M.", finnishLocale)
 private val axisDateFormat = DateTimeFormatter.ofPattern("d.M.", finnishLocale)
 private val monthNameFormat = DateTimeFormatter.ofPattern("LLLL", finnishLocale)
 private val monthTitleFormat = DateTimeFormatter.ofPattern("LLLL uuuu", finnishLocale)
@@ -18,6 +19,7 @@ private val monthTitleFormat = DateTimeFormatter.ofPattern("LLLL uuuu", finnishL
 fun LocalDate.longDate(): String = format(longDateFormat)
 fun LocalDate.shortDate(): String = format(shortDateFormat)
 fun LocalDate.todayTitle(): String = shortDate()
+internal fun LocalDate.todaySubtitle(): String = format(todaySubtitleFormat).replaceFirstChar { it.titlecase(finnishLocale) }
 fun LocalDate.axisDate(): String = format(axisDateFormat)
 fun YearMonth.monthName(): String = format(monthNameFormat)
 fun YearMonth.monthTitle(): String = format(monthTitleFormat)

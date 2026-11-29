@@ -27,6 +27,7 @@ import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.ProgramExerciseLink
 import com.emmah.inshape.feature.library.exerciseDisplayName
+import com.emmah.inshape.feature.library.matchesExerciseSearch
 import com.emmah.inshape.ui.components.OutlineButton
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
@@ -110,7 +111,7 @@ internal fun ProgramMovementPicker(
         if (source.isEmpty() || source == "library") {
             for (exercise in library) {
                 val displayName = exercise.name.exerciseDisplayName(context)
-                if (displayName.contains(text, true)) {
+                if (exercise.matchesExerciseSearch(context, text)) {
                     hasMatches = true
                     PickerResult(displayName, libraryTitle, "local_${exercise.id}" !in occupied) {
                         existingId = exercise.id

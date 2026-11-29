@@ -3,9 +3,12 @@ package com.emmah.inshape.feature.program
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,34 +35,68 @@ import androidx.compose.ui.text.withLink
 import com.emmah.inshape.R
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.DisclosureRow
+import com.emmah.inshape.ui.components.DisplayHeading
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
 import com.emmah.inshape.ui.components.OutlineButton
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
+import com.emmah.inshape.ui.components.SectionHeader
+import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
+import com.emmah.inshape.ui.theme.InShapeType
+import com.emmah.inshape.ui.theme.hasArtworkColumns
 
 @Composable
-internal fun ProgramList(catalog: ProgramCatalog, onProgram: (String) -> Unit) {
-    Text(stringResource(R.string.programs), style = MaterialTheme.typography.titleLarge)
-    ListCard {
-        catalog.programs.forEach { program ->
-            item {
-                ListRow(
-                    program.name,
-                    subtitle = stringResource(
-                        R.string.program_frequency,
-                        program.allowedWeeklySessions.joinToString("–"),
-                        program.estimatedSessionMinutes.min,
-                        program.estimatedSessionMinutes.max
-                    ),
-                    onClick = {
-                        onProgram(program.id)
-                    }
-                )
+internal fun ProgramList(catalog: ProgramCatalog, enrolledId: String?, onProgram: (String) -> Unit) {
+    enrolledId?.let(catalog::program)?.let { enrolled ->
+        SectionHeader(stringResource(R.string.own_program), warm = true)
+        ListCard(grouped = true) { item { ProgramListRow(enrolled, onProgram) } }
+    }
+    val available = catalog.programs.filterNot { it.id == enrolledId }
+    if (available.isNotEmpty()) {
+        SectionHeader(stringResource(R.string.programs), warm = true)
+        ListCard(grouped = true) {
+            available.forEachIndexed { index, program ->
+                item { ProgramListRow(program, onProgram, featured = index == 0) }
             }
         }
+    }
+}
+
+@Composable
+private fun ProgramListRow(program: TrainingProgram, onProgram: (String) -> Unit, featured: Boolean = false) {
+    BoxWithConstraints {
+        val artWidth = minOf(
+            Dimens.photoThumbnail,
+            maxWidth - Dimens.artworkTextMinWidth - Dimens.inner * 2 - Dimens.itemGap * 2 - Dimens.buttonIcon
+        )
+        val showArt = featured && hasArtworkColumns() && artWidth >= Dimens.pickerThumbnail
+        ListRow(
+            program.name,
+            subtitle = stringResource(
+                R.string.program_frequency,
+                program.allowedWeeklySessions.joinToString("–"),
+                program.estimatedSessionMinutes.min,
+                program.estimatedSessionMinutes.max
+            ),
+            onClick = { onProgram(program.id) },
+            titleStyle = InShapeType.featuredRow,
+            trailing = if (showArt) {
+                {
+                    Image(
+                        painterResource(R.drawable.art_history_stacked_plates),
+                        null,
+                        Modifier.width(artWidth).height(Dimens.rowMin)
+                    )
+                }
+            } else {
+                null
+            },
+            showChevron = true,
+            grouped = true
+        )
     }
 }
 
@@ -91,7 +128,7 @@ internal fun ProgramScreen(
             Text(stringResource(R.string.program_unavailable))
             return@Page
         }
-        Text(program.name, style = MaterialTheme.typography.headlineMedium)
+        DisplayHeading(program.name)
         Text(
             stringResource(
                 R.string.program_frequency,
@@ -108,14 +145,16 @@ internal fun ProgramScreen(
             ListCard {
                 day.exercises.forEach { slot ->
                     item {
+                        val name = slot.name.exerciseDisplayName(LocalContext.current)
+                        val guideLabel = stringResource(R.string.view_named_movement_guide, name)
                         ListRow(
-                            slot.name.exerciseDisplayName(LocalContext.current),
-                            subtitle = stringResource(
-                                if (slot.target.perSide) R.string.program_slot_per_side else R.string.program_slot,
-                                slot.sets,
-                                slot.target.range
-                            ),
-                            onClick = { onGuide(day.id, slot.exerciseId) }
+                            name,
+                            Modifier.clickable(onClickLabel = guideLabel) { onGuide(day.id, slot.exerciseId) },
+                            subtitle = slotPrescription(slot),
+                            details = {
+                                Text(stringResource(R.string.view_movement_guide), style = MaterialTheme.typography.labelLarge)
+                            },
+                            showChevron = true
                         )
                     }
                 }
@@ -164,7 +203,7 @@ internal fun ProgramGuideScreen(catalog: ProgramCatalog, key: String, slot: Prog
     var x by rememberSaveable(key) { mutableFloatStateOf(0f) }
     var y by rememberSaveable(key) { mutableFloatStateOf(0f) }
     Page {
-        Text(name ?: stringResource(R.string.exercise_guide), style = MaterialTheme.typography.headlineMedium)
+        DisplayHeading(name ?: stringResource(R.string.exercise_guide))
         if (artwork != null && name != null) {
             Image(
                 painterResource(artwork),

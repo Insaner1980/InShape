@@ -1,5 +1,6 @@
 package com.emmah.inshape.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -124,18 +125,14 @@ data class WorkoutEntity(
     val revision: Long = 1,
     val createdAt: String,
     val modifiedAt: String,
-    val program: ProgramWorkoutSource? = null
+    val program: ProgramWorkoutSource? = null,
+    @ColumnInfo(defaultValue = "0") val timedVisit: Boolean = false
 )
 
 @Serializable
 @Entity(
     foreignKeys = [
-        ForeignKey(
-            entity = WorkoutEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["workoutId"],
-            onDelete = ForeignKey.CASCADE
-        )
+        ForeignKey(WorkoutEntity::class, parentColumns = ["id"], childColumns = ["workoutId"], onDelete = ForeignKey.CASCADE)
     ],
     indices = [Index("workoutId"), Index("exerciseId")]
 )
@@ -186,18 +183,15 @@ data class SessionSet(
     val completedAt: String? = null,
     val plannedReps: PlannedReps? = null,
     val rir: Int? = null,
-    val perSide: Boolean? = null
+    val perSide: Boolean? = null,
+    @ColumnInfo(defaultValue = "0") val loadEntered: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val repsEntered: Boolean = false
 )
 
 @Serializable
 @Entity(
     foreignKeys = [
-        ForeignKey(
-            entity = WorkoutEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["workoutId"],
-            onDelete = ForeignKey.CASCADE
-        )
+        ForeignKey(WorkoutEntity::class, parentColumns = ["id"], childColumns = ["workoutId"], onDelete = ForeignKey.CASCADE)
     ],
     indices = [Index(value = ["workoutId", "phase"], unique = true)]
 )

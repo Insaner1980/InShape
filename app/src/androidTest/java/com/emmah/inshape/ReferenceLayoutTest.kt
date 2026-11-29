@@ -2,6 +2,7 @@ package com.emmah.inshape
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.KeyEvent
@@ -24,14 +25,15 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -43,9 +45,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.action.actionStartActivity
@@ -63,7 +68,6 @@ import com.emmah.inshape.ui.theme.LightColors
 import com.emmah.inshape.ui.theme.ThemeMode
 import com.emmah.inshape.ui.theme.ThemeSettings
 import com.emmah.inshape.ui.theme.shortDate
-import com.emmah.inshape.ui.theme.todayTitle
 import com.emmah.inshape.widget.WidgetContent
 import com.emmah.inshape.widget.WidgetState
 import java.io.File
@@ -95,16 +99,20 @@ class ReferenceLayoutTest {
                 compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
                     .fetchSemanticsNodes().isNotEmpty()
             }
+            val systemMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
             for (mode in listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System)) {
                 val choice = compose.onNodeWithText(ui(mode.label()))
                 choice.performScrollTo().performClick().assertIsSelected()
                 assertEquals(mode, ThemeSettings(context).mode.value)
-                if (mode != ThemeMode.System) {
-                    val pixels = compose.onRoot().captureToImage().toPixelMap()
-                    val y = choice.fetchSemanticsNode().boundsInRoot.center.y.toInt().coerceIn(0, pixels.height - 1)
-                    val expected = if (mode == ThemeMode.Dark) DarkColors.background else LightColors.background
-                    assertEquals(expected.toArgb(), pixels[pixels.width / 100, y].toArgb())
+                val pixels = compose.onRoot().captureToImage().toPixelMap()
+                val y = choice.fetchSemanticsNode().boundsInRoot.center.y.toInt().coerceIn(0, pixels.height - 1)
+                val expected = if (mode == ThemeMode.Dark || (mode == ThemeMode.System && systemMode)) {
+                    DarkColors.background
+                } else {
+                    LightColors.background
                 }
+                assertEquals(expected.toArgb(), pixels[pixels.width / 100, y].toArgb())
             }
         }
     }
@@ -141,7 +149,7 @@ class ReferenceLayoutTest {
         }
     }
 
-    @Test fun workoutNameErrorLeavesTheFieldFocusedWhileCorrectingIt() {
+    @Test fun pastWorkoutShowsAnEditableDefaultName() {
         InstrumentationRegistry.getArguments().getString("themeMode")?.let { themeSettings.set(ThemeMode.valueOf(it)) }
         val context = ApplicationProvider.getApplicationContext<Context>()
         val history = Intent(context, DemoActivity::class.java).putExtra("state", "HistoryNovember")
@@ -150,19 +158,12 @@ class ReferenceLayoutTest {
                 compose.onAllNodesWithContentDescription(ui(R.string.add_past_workout)).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithContentDescription(ui(R.string.add_past_workout)).performClick()
+            compose.onNode(hasText(ui(R.string.workout)) and hasSetTextAction()).assertIsDisplayed()
             compose.onNodeWithText(ui(R.string.continue_action)).performClick()
-
-            val field = compose.onNode(hasText(ui(R.string.workout_name)) and hasSetTextAction()).assertIsFocused()
-            val message = compose.onNodeWithText(ui(R.string.workout_name_required))
-            assertTrue(message.fetchSemanticsNode().boundsInRoot.top > field.fetchSemanticsNode().boundsInRoot.bottom)
-            screenCapture.captureFinalScreenshot("22b-history-past-workout-name-required")
-
-            val title = ui(R.string.category_mobility)
-            field.performTextInput(title.take(1))
-            field.assertIsFocused()
-            field.performTextInput(title.drop(1))
-            compose.onNodeWithText(title).assertExists()
-            message.assertDoesNotExist()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(ui(R.string.save_workout)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(ui(R.string.workout)).assertExists()
         }
     }
 
@@ -194,13 +195,6 @@ class ReferenceLayoutTest {
             screenCapture.openFinishPainArea { capture("13e-finish-pain-input") }
             capture("13f-finish-pain-area-sheet", dialog = true)
         }
-    }
-
-    private fun openWorkoutAssistant() {
-        compose.onNodeWithContentDescription(ui(R.string.named_options, ui(R.string.exercise_lat_pulldown)))
-            .performScrollTo().performClick()
-        compose.onNodeWithText(ui(R.string.workout_assistant)).performClick()
-        compose.onNodeWithContentDescription(ui(R.string.record_speech)).assertExists()
     }
 
     @Test fun programAndSettingsCopy() {
@@ -246,9 +240,14 @@ class ReferenceLayoutTest {
                     screenCapture.captureFinalScreenshot("04-liikeohje")
                     compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
                     click(ui(R.string.use_program))
+                    compose.waitUntil(10_000) {
+                        compose.onAllNodesWithText(ui(R.string.review_program_workout)).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    click(ui(R.string.review_program_workout))
                     screenCapture.captureFinalScreenshot("05-ohjelman-kayttoonotto")
                     click(slot.name)
-                    compose.onNode(hasText(ui(R.string.create_from_template)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+                    click(ui(R.string.change_program_equipment))
+                    compose.onNode(hasText(ui(R.string.use_program_default_equipment)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
                     screenCapture.captureFinalScreenshot("06-laitteen-valinta")
                 }
             }
@@ -282,7 +281,7 @@ class ReferenceLayoutTest {
         val arguments = InstrumentationRegistry.getArguments()
         arguments.getString("themeMode")?.let { themeSettings.set(ThemeMode.valueOf(it)) }
 
-        screenCapture.withDemoState("LibraryRoutineExpanded", hasText(ui(R.string.start_workout))) {
+        screenCapture.withDemoState("LibraryRoutineExpanded", hasText(ui(R.string.start_routine))) {
             compose.onNodeWithText(quantity(R.plurals.exercise_count, 7)).assertIsDisplayed()
             compose.onNodeWithText(ui(R.string.approximate_duration, "50 min").replaceFirstChar(Char::titlecase)).assertIsDisplayed()
             screenCapture.captureFinalScreenshot("30-library-routine-detail")
@@ -299,7 +298,6 @@ class ReferenceLayoutTest {
                 quantity(R.plurals.exercise_count, 7) + ", " + ui(R.string.approximate_duration, "50 min")
             ).assertExists()
             compose.onNodeWithContentDescription(ui(R.string.new_routine)).performClick()
-            compose.onNodeWithText(ui(R.string.new_routine)).performClick()
             val field = compose.onNode(hasText(ui(R.string.routine_name)) and hasSetTextAction())
             compose.onNodeWithText(ui(R.string.done)).performClick()
             compose.onNodeWithText(ui(R.string.routine_name_required)).assertExists()
@@ -315,7 +313,7 @@ class ReferenceLayoutTest {
             screenCapture.captureFinalScreenshot("31c-library-new-routine-details-dialog")
         }
         // The Today artwork demos deliberately omit workouts. Use the regular November history here.
-        screenCapture.withDemoState("TodayWithActiveWorkout", hasText(ui(R.string.resume_workout))) {
+        screenCapture.withDemoState("TodayWithActiveWorkout", hasTestTag("active-workout-card")) {
             compose.onNodeWithText(ui(R.string.library)).performClick()
             compose.onNodeWithText(ui(R.string.exercises)).performClick()
             val recordedDate = LocalDate.of(2026, 11, 11).shortDate()
@@ -397,6 +395,50 @@ class ReferenceLayoutTest {
         screenCapture.captureFinnishReviewScreens()
     }
 
+    @Test fun programTargetFieldsHaveVisibleSpaceBetweenThem() {
+        screenCapture.withDemoState("ProgramWorkout", hasText(ui(R.string.save_preparation))) { scenario ->
+            val fields = compose.onAllNodes(hasSetTextAction())
+            assertEquals(0, fields.fetchSemanticsNodes().size)
+            val catalog = ApplicationProvider.getApplicationContext<InShapeApplication>().container.programs
+            val slots = catalog.programs.first().sessions.first().exercises
+            compose.onNode(hasText(slots[0].name) and hasClickAction()).performScrollTo().performClick()
+            assertEquals(2, fields.fetchSemanticsNodes().size)
+            fields[1].performScrollTo()
+            val load = fields[0].getUnclippedBoundsInRoot()
+            val reps = fields[1].getUnclippedBoundsInRoot()
+            assertTrue("Weight and repetitions touch: $load / $reps", reps.top - load.bottom >= Dimens.innerSmall * .95f)
+            assertEquals(load.left, reps.left)
+            assertEquals(load.right, reps.right)
+            val next = compose.onNode(hasText(slots[1].name) and hasClickAction()).getUnclippedBoundsInRoot()
+            assertTrue("Exercise groups touch", next.top - reps.bottom >= Dimens.itemGap)
+            scenario.onActivity {
+                val config = it.resources.configuration
+                android.util.Log.i("InShapeLayout", "Preparation width=${config.screenWidthDp}dp font=${config.fontScale}")
+            }
+        }
+    }
+
+    @Test fun workoutActionsStayVisibleWithTheDecimalKeyboardOpen() {
+        InstrumentationRegistry.getArguments().getString("themeMode")?.let { themeSettings.set(ThemeMode.valueOf(it)) }
+        val done = hasText(ui(R.string.exercise_done)) and hasClickAction()
+        screenCapture.withDemoState("ActiveWorkoutPartiallyDone", done) { scenario ->
+            val load = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(hasTestTag("workout-set-3")))[0]
+            load.performScrollTo().performTouchInput { click() }.assertIsFocused()
+            compose.waitUntil(10_000) {
+                var keyboardVisible = false
+                scenario.onActivity {
+                    keyboardVisible = ViewCompat.getRootWindowInsets(it.window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                }
+                keyboardVisible
+            }
+            compose.onNode(done).assertIsDisplayed()
+            compose.onNode(
+                hasText(ui(R.string.finish_and_save_workout)) and hasClickAction()
+            ).assertIsDisplayed()
+        }
+    }
+
     @Test fun allReferenceScreensScrollWithoutTextClipping() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val label = InstrumentationRegistry.getArguments().getString("captureLabel") ?: "390-100"
@@ -408,7 +450,6 @@ class ReferenceLayoutTest {
         val issues = linkedSetOf<String>()
         val geometry = mutableListOf<String>()
         val matcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-        val todayTitle = LocalDate.now(DemoFixtures.clock).todayTitle()
         fun inspectRowSlot(row: SemanticsMatcher, title: String, slot: SemanticsMatcher, leading: Boolean) {
             compose.onNode(row).performScrollTo()
             val titleNode = compose.onNode(hasText(title), useUnmergedTree = true).fetchSemanticsNode()
@@ -422,82 +463,22 @@ class ReferenceLayoutTest {
             }
             geometry += "$title: title $bounds, marker $icon"
         }
-        fun inspectText(state: String) {
-            val exerciseTitles = when (state) {
-                "39a-ohjelman-laitevalinta" -> (context as InShapeApplication).container.programs.programs.first()
-                    .sessions.first().exercises.map { it.name }.toSet()
-
-                "36-rutiiniavustaja" -> setOf(
-                    ui(R.string.exercise_chest_press),
-                    ui(R.string.exercise_leg_curl),
-                    ui(R.string.exercise_hip_flexor_stretch)
-                )
-
-                else -> emptySet()
-            }
-            val inspectedTitles = mutableSetOf<String>()
-            compose
-                .onAllNodes(
-                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
-                    useUnmergedTree = true
-                ).fetchSemanticsNodes()
-                .forEach { node ->
-                    val layouts = mutableListOf<TextLayoutResult>()
-                    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(
-                        layouts
-                    )
-                    // Android text metrics can exceed integer raster bounds by a fractional pixel.
-                    layouts
-                        .filter { layout ->
-                            val text = layout.layoutInput.text.text
-                            if (text in exerciseTitles) {
-                                inspectedTitles += text
-                                val splitsWord = (1 until layout.lineCount).any { line ->
-                                    val start = layout.getLineStart(line)
-                                    start in 1 until text.length && text[start - 1].isLetter() && text[start].isLetter()
-                                }
-                                if (splitsWord) issues += "$state: exercise title splits a word: $text"
-                            }
-                            val isTodayTitle = state.startsWith("Today") && text == todayTitle
-                            val expectedEllipsis = isTodayTitle && layout.layoutInput.density.fontScale >= 1.3f &&
-                                layout.lineCount == 1 && layout.isLineEllipsized(0)
-                            // Android can measure alignment against the available width before Compose sizes the node.
-                            // Check both the line advance and its intrinsic width without using that offset.
-                            val centeredLineFits = layout.layoutInput.style.textAlign == TextAlign.Center &&
-                                layout.lineCount == 1 && !layout.isLineEllipsized(0) &&
-                                layout.multiParagraph.intrinsics.maxIntrinsicWidth <= layout.size.width + 1f &&
-                                layout.getLineRight(0) - layout.getLineLeft(0) <= layout.size.width + 1f
-                            (isTodayTitle && layout.lineCount != 1) ||
-                                (layout.multiParagraph.didExceedMaxLines && !expectedEllipsis) ||
-                                layout.multiParagraph.height > layout.size.height + 1f ||
-                                (
-                                    !centeredLineFits && (0 until layout.lineCount).any {
-                                        layout.getLineLeft(it) < -1f || layout.getLineRight(it) > layout.size.width + 1f
-                                    }
-                                    )
-                        }.forEach {
-                            issues +=
-                                "$state: clipped text: ${it.layoutInput.text.text} (${it.size}, height ${it.multiParagraph.height}, " +
-                                "intrinsic width ${it.multiParagraph.intrinsics.maxIntrinsicWidth}, " +
-                                "line bounds ${(0 until it.lineCount).joinToString { line ->
-                                    "${it.getLineLeft(line)}..${it.getLineRight(line)}"
-                                }})"
-                        }
-                }
-            if (exerciseTitles.isNotEmpty()) {
-                if (inspectedTitles !=
-                    exerciseTitles
-                ) {
-                    issues += "$state: missing title measurements for ${exerciseTitles - inspectedTitles}"
-                }
-                geometry += "$state: ${inspectedTitles.size} ListRow titles measured"
-            }
-        }
-        val states = InstrumentationRegistry.getArguments().getString("referenceStates")?.split(",")
-            ?: DemoFixtures.names.take(9)
-        require(states.all { it in DemoFixtures.names })
+        val arguments = InstrumentationRegistry.getArguments()
+        val warm = arguments.getString("referenceWarmTheme") == "true"
+        val comparison = arguments.getString("referenceComparison") == "true"
+        val library = setOf("LibraryWorkouts", "LibraryExercises")
+        val states = arguments.getString("referenceStates")?.split(",") ?: DemoFixtures.names.take(9)
+        require(states.all { it in DemoFixtures.names || (warm && it in library) })
         states.forEach { state ->
-            screenCapture.withDemoState(state, matcher) { scenario ->
+            val fixture = if (state in library) "HistoryNovember" else state
+            screenCapture.withDemoState(fixture, matcher) { scenario ->
+                if (state in library) {
+                    compose.onAllNodes(hasText(ui(R.string.library)) and hasClickAction()).onLast().performClick()
+                    val tab = if (state == "LibraryExercises") R.string.exercises else R.string.training_plans
+                    val tabNode = compose.onNode(hasText(ui(tab)) and hasClickAction())
+                    if (state == "LibraryExercises") tabNode.performClick()
+                    tabNode.assertIsDisplayed().assertIsSelected()
+                }
                 compose.waitForIdle()
                 if (state == "Empty") {
                     compose.onNodeWithText(ui(R.string.empty_workout)).assertIsDisplayed()
@@ -519,8 +500,10 @@ class ReferenceLayoutTest {
                 val pieces = mutableListOf<Bitmap>()
 
                 val first = compose.onRoot().captureToImage().asAndroidBitmap()
-                File(output, "$state-viewport.png").outputStream().use {
-                    first.compress(Bitmap.CompressFormat.PNG, 100, it)
+                if (!warm || (comparison && state !in setOf("ProgressWithHistory", "LibraryExercises"))) {
+                    File(output, "$state-viewport.png").outputStream().use {
+                        first.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
                 }
                 val top =
                     pageNode.boundsInRoot.top
@@ -532,6 +515,9 @@ class ReferenceLayoutTest {
                         .coerceIn(top + 1, first.height)
                 val viewport = bottom - top
                 scenario.onActivity { activity ->
+                    val configuration = activity.resources.configuration
+                    arguments.getString("referenceWidth")?.toInt()?.let { assertEquals(it, configuration.screenWidthDp) }
+                    arguments.getString("referenceFont")?.toFloat()?.let { assertEquals(it, configuration.fontScale, 0.001f) }
                     val insets = activity.window.decorView.rootWindowInsets
                     geometry +=
                         "$state: root=${first.width}x${first.height}" +
@@ -540,11 +526,9 @@ class ReferenceLayoutTest {
                         ", font=${activity.resources.configuration.fontScale}" +
                         ", widthDp=${activity.resources.configuration.screenWidthDp}"
                 }
-                if (top > 0) pieces += Bitmap.createBitmap(first, 0, 0, first.width, top)
-                pieces += Bitmap.createBitmap(first, 0, top, first.width, viewport)
-                val footer = if (bottom <
-                    first.height
-                ) {
+                if (!warm && top > 0) pieces += Bitmap.createBitmap(first, 0, 0, first.width, top)
+                if (!warm) pieces += Bitmap.createBitmap(first, 0, top, first.width, viewport)
+                val footer = if (!warm && bottom < first.height) {
                     Bitmap.createBitmap(
                         first,
                         0,
@@ -555,7 +539,9 @@ class ReferenceLayoutTest {
                 } else {
                     null
                 }
-                inspectText(state)
+                val before = issues.size
+                compose.inspectReferenceText(state, context, issues, geometry)
+                if (warm) first.recycle()
                 var previous = page.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
                 var steps = 0
                 while (true) {
@@ -575,10 +561,23 @@ class ReferenceLayoutTest {
                     val current = page.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
                     val added = (current - previous).roundToInt().coerceAtMost(viewport)
                     check(added > 0) { "Scroll did not move for $state" }
-                    val frame = compose.onRoot().captureToImage().asAndroidBitmap()
-                    pieces += Bitmap.createBitmap(frame, 0, bottom - added, frame.width, added)
-                    inspectText(state)
+                    if (!warm) {
+                        val frame = compose.onRoot().captureToImage().asAndroidBitmap()
+                        pieces += Bitmap.createBitmap(frame, 0, bottom - added, frame.width, added)
+                    }
+                    compose.inspectReferenceText(state, context, issues, geometry)
                     previous = current
+                }
+                if (warm) {
+                    when {
+                        issues.size > before -> screenCapture.screenshot(output, "$state-issue")
+
+                        comparison && state == "ProgressWithHistory" -> {
+                            compose.onNode(hasText(ui(R.string.values)) and hasClickAction()).performScrollTo()
+                            screenCapture.screenshot(output, "$state-viewport")
+                        }
+                    }
+                    return@withDemoState
                 }
                 footer?.let(pieces::add)
                 val result = Bitmap.createBitmap(
@@ -601,33 +600,46 @@ class ReferenceLayoutTest {
                 result.recycle()
             }
         }
+        fun openAction(text: String) {
+            val node = compose.onNode(hasText(text) and hasClickAction())
+            if (!node.isDisplayed()) node.performScrollTo()
+            node.performClick()
+        }
         val extraScreens = listOf(
             Triple("FinishSummary", "13f-finish-pain-area-sheet", { screenCapture.openFinishPainArea() }),
-            Triple("ActiveWorkoutPartiallyDone", "10b-treeniavustaja", { openWorkoutAssistant() }),
             Triple("TodayStrength", "39a-ohjelman-laitevalinta", {
                 screenCapture.openProgram()
-                compose.onNodeWithText(ui(R.string.use_program)).performClick()
-                compose.onNodeWithText(ui(R.string.choose_equipment)).assertExists()
-                val selected = hasContentDescription(ui(R.string.program_equipment_selected))
-                val row = compose.onAllNodes(selected)[0].fetchSemanticsNode()
-                val title = row.config[SemanticsProperties.Text].first().text
-                inspectRowSlot(hasText(title) and selected, title, selected, leading = false)
-            }),
-            Triple("TodayStrength", "36-rutiiniavustaja", {
-                compose.onAllNodesWithText(ui(R.string.library)).onLast().performClick()
-                compose.onNodeWithContentDescription(ui(R.string.new_routine)).performClick()
-                compose.onNodeWithText(ui(R.string.build_routine)).performClick()
-                val title = ui(R.string.exercise_chest_press)
-                val checkbox = hasTestTag("routineExerciseCheckbox")
-                inspectRowSlot(hasText(title) and hasClickAction(), title, checkbox, leading = true)
+                openAction(ui(R.string.use_program))
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(ui(R.string.review_program_workout)).fetchSemanticsNodes().isNotEmpty()
+                }
+                openAction(ui(R.string.review_program_workout))
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(ui(R.string.program_workout)).fetchSemanticsNodes().isNotEmpty()
+                }
+                val catalog = (context as InShapeApplication).container.programs
+                val title = catalog.programs.first().sessions.first().exercises.first().name
+                openAction(title)
+                val equipment = compose.onNodeWithContentDescription(ui(R.string.change_named_program_equipment, title))
+                equipment.performScrollTo().assertIsDisplayed()
+                val titleBounds = compose.onNode(hasText(title) and hasClickAction()).getUnclippedBoundsInRoot()
+                val actionBounds = equipment.getUnclippedBoundsInRoot()
+                if (actionBounds.top < titleBounds.bottom) issues += "$title: the equipment action overlaps the movement heading"
+                geometry += "$title: title $titleBounds, equipment action $actionBounds"
+                equipment.performClick()
+                compose.onNode(
+                    hasText(ui(R.string.use_program_default_equipment)) and hasAnyAncestor(isDialog())
+                ).assertIsDisplayed()
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             }),
             Triple("HistoryNovember", "20c-kuukausivalinta", { screenCapture.openHistoryMonthPicker() })
         )
-        extraScreens.forEach { (state, name, open) ->
+        val extraCases = if (warm) emptyList() else extraScreens
+        extraCases.forEach { (state, name, open) ->
             screenCapture.withDemoState(state, matcher) { scenario ->
                 open()
                 compose.waitForIdle()
-                inspectText(name)
+                compose.inspectReferenceText(name, context, issues, geometry)
                 screenCapture.screenshot(output, name)
                 scenario.onActivity { activity ->
                     val configuration = activity.resources.configuration
@@ -638,8 +650,8 @@ class ReferenceLayoutTest {
         File(output, "layout-results.txt").writeText(
             geometry.joinToString("\n") + "\n" +
                 if (issues.isEmpty()) {
-                    "All ${states.size + extraScreens.size} screens inspected. Text fits its bounds " +
-                        "and the measured markers align with the first title line."
+                    "All ${states.size + extraCases.size} screens inspected. Text fits its bounds." +
+                        if (warm) "" else " Measured markers align with the first title line."
                 } else {
                     issues
                         .joinToString(
@@ -648,5 +660,78 @@ class ReferenceLayoutTest {
                 }
         )
         assertTrue(issues.joinToString("\n"), issues.isEmpty())
+    }
+}
+
+private fun ComposeTestRule.inspectReferenceText(
+    state: String,
+    context: Context,
+    issues: MutableSet<String>,
+    geometry: MutableList<String>
+) {
+    val exerciseTitles = when (state) {
+        "39a-ohjelman-laitevalinta" -> (context as InShapeApplication).container.programs.programs.first()
+            .sessions.first().exercises.map { it.name }.toSet()
+
+        "36-rutiiniavustaja" -> setOf(
+            ui(R.string.exercise_chest_press),
+            ui(R.string.exercise_leg_curl),
+            ui(R.string.exercise_hip_flexor_stretch)
+        )
+
+        else -> emptySet()
+    }
+    val inspectedTitles = mutableSetOf<String>()
+    this
+        .onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+            useUnmergedTree = true
+        ).fetchSemanticsNodes()
+        .forEach { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(
+                layouts
+            )
+            // Android text metrics can exceed integer raster bounds by a fractional pixel.
+            layouts
+                .filter { layout ->
+                    val text = layout.layoutInput.text.text
+                    if (text in exerciseTitles) {
+                        inspectedTitles += text
+                        val splitsWord = (1 until layout.lineCount).any { line ->
+                            val start = layout.getLineStart(line)
+                            start in 1 until text.length && text[start - 1].isLetter() && text[start].isLetter()
+                        }
+                        if (splitsWord) issues += "$state: exercise title splits a word: $text"
+                    }
+                    // Android can measure alignment against the available width before Compose sizes the node.
+                    // Check both the line advance and its intrinsic width without using that offset.
+                    val centeredLineFits = layout.layoutInput.style.textAlign == TextAlign.Center &&
+                        layout.lineCount == 1 && !layout.isLineEllipsized(0) &&
+                        layout.multiParagraph.intrinsics.maxIntrinsicWidth <= layout.size.width + 1f &&
+                        layout.getLineRight(0) - layout.getLineLeft(0) <= layout.size.width + 1f
+                    layout.multiParagraph.didExceedMaxLines ||
+                        layout.multiParagraph.height > layout.size.height + 1f ||
+                        (
+                            !centeredLineFits && (0 until layout.lineCount).any {
+                                layout.getLineLeft(it) < -1f || layout.getLineRight(it) > layout.size.width + 1f
+                            }
+                            )
+                }.forEach {
+                    issues +=
+                        "$state: clipped text: ${it.layoutInput.text.text} (${it.size}, height ${it.multiParagraph.height}, " +
+                        "intrinsic width ${it.multiParagraph.intrinsics.maxIntrinsicWidth}, " +
+                        "line bounds ${(0 until it.lineCount).joinToString { line ->
+                            "${it.getLineLeft(line)}..${it.getLineRight(line)}"
+                        }})"
+                }
+        }
+    if (exerciseTitles.isNotEmpty()) {
+        if (inspectedTitles !=
+            exerciseTitles
+        ) {
+            issues += "$state: missing title measurements for ${exerciseTitles - inspectedTitles}"
+        }
+        geometry += "$state: ${inspectedTitles.size} exercise titles measured"
     }
 }

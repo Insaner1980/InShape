@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.ClearAll
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -49,7 +51,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emmah.inshape.R
 import com.emmah.inshape.ui.components.ListRow
@@ -65,7 +66,6 @@ internal fun MiniPlayer(playback: MusicPlayback, openLabel: String, onOpen: () -
     val state by playback.state.collectAsStateWithLifecycle()
     val song = state.song ?: return
     val largeText = LocalDensity.current.fontScale >= 1.3f
-    val maxLines = if (largeText) Int.MAX_VALUE else 1
     val track: @Composable (Modifier) -> Unit = { trackModifier ->
         Row(
             trackModifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
@@ -75,13 +75,11 @@ internal fun MiniPlayer(playback: MusicPlayback, openLabel: String, onOpen: () -
         ) {
             PlaybackBars(state.playing)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)) {
-                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+                Text(song.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     song.artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = InShapeTheme.colors.textSecondary,
-                    maxLines = maxLines,
-                    overflow = TextOverflow.Ellipsis
+                    color = InShapeTheme.colors.textSecondary
                 )
             }
         }
@@ -91,6 +89,9 @@ internal fun MiniPlayer(playback: MusicPlayback, openLabel: String, onOpen: () -
         IconButton(playback::skip, Modifier.size(Dimens.touch), enabled = state.canSkip) {
             Icon(Icons.Filled.SkipNext, stringResource(R.string.next_song))
         }
+        IconButton(playback::stop, Modifier.size(Dimens.touch)) {
+            Icon(Icons.Outlined.Close, stringResource(R.string.close_mini_player))
+        }
     }
     Surface(
         modifier.fillMaxWidth(),
@@ -98,16 +99,17 @@ internal fun MiniPlayer(playback: MusicPlayback, openLabel: String, onOpen: () -
         color = InShapeTheme.colors.surface,
         contentColor = InShapeTheme.colors.text
     ) {
-        val contentPadding = Modifier.padding(horizontal = Dimens.innerSmall)
-        if (largeText) {
-            Column(contentPadding) {
-                track(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = controls)
-            }
-        } else {
-            Row(contentPadding, verticalAlignment = Alignment.CenterVertically) {
-                track(Modifier.weight(1f))
-                controls()
+        BoxWithConstraints(Modifier.padding(horizontal = Dimens.innerSmall)) {
+            if (largeText || maxWidth < Dimens.touch * 6) {
+                Column {
+                    track(Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, content = controls)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    track(Modifier.weight(1f))
+                    controls()
+                }
             }
         }
     }
@@ -137,7 +139,7 @@ internal fun NowPlaying(playback: MusicPlayback, onBack: () -> Unit) {
         }
     }
     MusicColumn {
-        PushedHeader(onBack, title = stringResource(R.string.now_playing))
+        PushedHeader(onBack, title = stringResource(R.string.now_playing), displayTitle = true)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Dimens.screenPadding)) {
             item {
                 NowPlayingDetails(state, playback)

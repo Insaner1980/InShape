@@ -26,7 +26,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.room.Room
@@ -36,21 +35,13 @@ import com.emmah.inshape.AppContainer
 import com.emmah.inshape.R
 import com.emmah.inshape.clickText
 import com.emmah.inshape.data.newId
-import com.emmah.inshape.feature.assistant.AssistantAnswer
-import com.emmah.inshape.feature.assistant.AssistantGateway
-import com.emmah.inshape.feature.assistant.DisabledAssistant
 import com.emmah.inshape.quantity
 import com.emmah.inshape.ui
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.ThemeMode
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -162,12 +153,6 @@ class MusicWorkflowsTest {
         compose.clickText("Cooldown")
         playlist("Cooldown", dusk)
         assertEquals(existing, playlist("Warmup", dusk).id)
-
-        compose.onNodeWithContentDescription(ui(R.string.named_options, dusk.title)).performClick()
-        compose.clickText(ui(R.string.set_energy_label))
-        compose.clickText(ui(R.string.energy_energetic))
-        val updated = catalog { it.songs.any { track -> track.id == dusk.id && track.energy == "energetic" } }
-        assertEquals("energetic", updated.songs.single { it.id == dusk.id }.energy)
     }
 
     @Test
@@ -287,128 +272,7 @@ class MusicWorkflowsTest {
         compose.waitUntil(10_000) { closed }
     }
 
-    @Test
-    fun assistantCancelsAndRetriesPreview() {
-        val requests = AtomicInteger()
-        val cancelled = AtomicBoolean()
-        val gateway = object : AssistantGateway by DisabledAssistant {
-            override suspend fun interpret(instructions: String, input: String, schema: JsonObject): AssistantAnswer {
-                assertEquals("A short workout mix", input)
-                when (requests.incrementAndGet()) {
-                    1 -> try {
-                        awaitCancellation()
-                    } finally {
-                        cancelled.set(true)
-                    }
-
-                    2 -> return AssistantAnswer(Json.decodeFromString<JsonObject>("""{"minutes":0}"""), null)
-                }
-                val proposal = Json.decodeFromString<JsonObject>(
-                    """{"minutes":1,"stages":["calm","energetic"],"name":"One minute"}"""
-                )
-                return AssistantAnswer(proposal, null)
-            }
-        }
-        seedMusic(gateway)
-        compose.setContent {
-            InShapeTheme(ThemeMode.Light) {
-                PlaylistAssistantScreen(app, previousWorkout = null, playlistId = null, onSettings = {}) {
-                    error("The preview was not approved")
-                }
-            }
-        }
-        catalog { it.songs.isNotEmpty() }
-        compose.onNodeWithText(ui(R.string.write_request)).performTextReplacement("A short workout mix")
-        compose.clickText(ui(R.string.build_playlist_preview))
-        compose.waitUntil(10_000) { requests.get() == 1 }
-        compose.onNodeWithText(ui(R.string.build_playlist_preview)).assertIsNotEnabled()
-        compose.clickText(ui(R.string.cancel_request))
-        compose.waitUntil(10_000) { cancelled.get() }
-        compose.onNodeWithText(ui(R.string.build_playlist_preview)).assertIsEnabled()
-
-        compose.clickText(ui(R.string.build_playlist_preview))
-        waitForText(ui(R.string.playlist_request_failed))
-        compose.clickText(ui(R.string.build_playlist_preview))
-        waitForText(pulse.title)
-        val excessDuration = ui(R.string.longer_playlist, com.emmah.inshape.ui.theme.formatDuration(60))
-        compose.onNodeWithText(excessDuration).assertExists()
-        compose.clickText(ui(R.string.remove))
-        compose.clickText(ui(R.string.remove))
-        compose.onNodeWithText(ui(R.string.save_playlist)).assertIsNotEnabled()
-        compose.clickText(ui(R.string.edit_request))
-        compose.onNodeWithText("A short workout mix").assertExists()
-    }
-
-    @Test
-    fun assistantCanRetryWithoutWorkoutCoverageAndSaveEditedPreview() {
-        val gateway = object : AssistantGateway by DisabledAssistant {
-            override suspend fun interpret(instructions: String, input: String, schema: JsonObject): AssistantAnswer {
-                assertEquals("Start calmly and then pick up the pace", input)
-                val proposal = Json.decodeFromString<JsonObject>(
-                    """
-                    {
-                      "allowedArtists": ["Piano", "Drums"],
-                      "excludedArtists": ["Strings"],
-                      "excludePrevious": true,
-                      "stages": ["calm", "energetic"],
-                      "name": "Workout mix"
-                    }
-                    """.trimIndent()
-                )
-                return AssistantAnswer(proposal, null)
-            }
-        }
-        seedMusic(gateway)
-        var saved: String? = null
-        compose.setContent {
-            InShapeTheme(ThemeMode.Light) {
-                PlaylistAssistantScreen(app, previousWorkout = null, playlistId = null, onSettings = {}) { saved = it }
-            }
-        }
-        compose.onNodeWithText(ui(R.string.build_playlist_preview)).assertIsNotEnabled()
-        catalog { it.songs.isNotEmpty() }
-        compose.onNodeWithText(ui(R.string.write_request)).performTextReplacement("  Start calmly and then pick up the pace  ")
-        compose.clickText(ui(R.string.build_playlist_preview))
-        waitForText(ui(R.string.playlist_no_coverage))
-        compose.onNodeWithText(ui(R.string.playlist_no_coverage)).assertIsDisplayed()
-        compose.onNodeWithText(ui(R.string.save_playlist)).assertIsNotEnabled()
-        compose.clickText(ui(R.string.skip_previous_workout_filter))
-        waitForText(pulse.title)
-        compose.onNodeWithText(pulse.title).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(ui(R.string.move_up)).performScrollTo().performClick()
-        compose.onNodeWithText(ui(R.string.playlist_name)).performScrollTo().performTextReplacement("Training mix")
-        compose.clickText(ui(R.string.save_playlist))
-        val playlist = playlist("Training mix", pulse, dusk)
-        compose.runOnIdle { assertEquals(playlist.id, saved) }
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h680dp")
-    fun assistantWithoutKeyOffersSettings() {
-        seedMusic()
-        var settingsOpened = false
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-                InShapeTheme(ThemeMode.Light) {
-                    PlaylistAssistantScreen(
-                        app,
-                        previousWorkout = null,
-                        playlistId = null,
-                        onSettings = { settingsOpened = true },
-                        onSave = { error("A missing key must prevent saving") }
-                    )
-                }
-            }
-        }
-        catalog { it.songs.isNotEmpty() }
-        compose.onNodeWithText(ui(R.string.write_request)).performTextReplacement("Songs for warmup")
-        compose.clickText(ui(R.string.build_playlist_preview))
-        compose.onNodeWithText(ui(R.string.assistant_error_no_key)).performScrollTo().assertIsDisplayed()
-        compose.clickText(ui(R.string.assistant_settings))
-        compose.runOnIdle { assertTrue(settingsOpened) }
-    }
-
-    private fun seedMusic(assistant: AssistantGateway? = null) {
+    private fun seedMusic() {
         val database = Room.databaseBuilder(context, MusicDatabase::class.java, "music-$databaseName").build()
         try {
             runBlocking {
@@ -419,7 +283,7 @@ class MusicWorkflowsTest {
             database.close()
         }
         context.contentResolver.takePersistableUriPermission(tree, readPermission)
-        app = AppContainer(context, databaseName = databaseName, integrationsEnabled = false, assistantFixture = assistant)
+        app = AppContainer(context, databaseName = databaseName, integrationsEnabled = false)
     }
 
     private fun showMusicHome(): IsolatedPlayback {
@@ -427,13 +291,10 @@ class MusicWorkflowsTest {
         compose.setContent {
             InShapeTheme(ThemeMode.Light) {
                 var playlistId by remember { mutableStateOf<String?>(null) }
-                var energyId by remember { mutableStateOf<String?>(null) }
                 val playlist = playlistId
-                val energy = energyId
                 when {
                     playlist != null -> PlaylistDetail(playlist, app.music, playback, onBack = { playlistId = null })
-                    energy != null -> TrackEnergyScreen(app.music, energy, onSave = { energyId = null })
-                    else -> MusicHome(app.music, playback, { playlistId = it }, {}, onEnergy = { energyId = it })
+                    else -> MusicHome(app.music, playback, { playlistId = it }, {})
                 }
             }
         }

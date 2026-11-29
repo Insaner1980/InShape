@@ -1,11 +1,13 @@
 package com.emmah.inshape.feature.program
 
-import com.emmah.inshape.data.AssistantMemory
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.ProgramDayOverride
 import com.emmah.inshape.data.ProgramEnrollment
 import com.emmah.inshape.data.ProgramExerciseLink
+import com.emmah.inshape.data.SessionItem
+import com.emmah.inshape.data.SessionSet
+import com.emmah.inshape.data.WorkoutEntity
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.transfer.BackupArchive
 import com.emmah.inshape.transfer.BackupEntry
@@ -30,14 +32,27 @@ class ProgramBackupTest {
         readLegacyArchive(2)
     }
 
+    @Test fun acceptsVersionThreeArchiveWithProgramDayCounts() {
+        readLegacyArchive(3)
+    }
+
+    @Test fun restoresVersionFourWithRetiredMemoryRecords() {
+        readLegacyArchive(4)
+    }
+
     private fun readLegacyArchive(version: Int) {
         val exerciseId = newId()
         val equipmentId = newId()
-        val links = if (version == 2) ""","programLinks":[{"catalogExerciseId":"leg_press","exerciseId":"$exerciseId"}]""" else ""
+        val links = if (version >= 2) ""","programLinks":[{"catalogExerciseId":"leg_press","exerciseId":"$exerciseId"}]""" else ""
+        val memories = if (version == 4) {
+            ""","assistantMemories":[{"id":"${newId()}","kind":"reminder","exerciseId":"$exerciseId","text":"Seat 4","revision":1}]"""
+        } else {
+            ""
+        }
         val payload = mapOf(
             "journal.json" to
                 """{"workouts":[],"items":[],"sets":[],"checkIns":[],"observations":[],""" +
-                """"drafts":[],"healthStates":[],"pendingDeletions":[]$links}""",
+                """"drafts":[],"healthStates":[],"pendingDeletions":[]$links$memories}""",
             "library.json" to
                 """{"exercises":[{"id":"$exerciseId","name":"Original","equipmentId":"$equipmentId"}],""" +
                 """"photos":[],"routines":[],"routineItems":[]}""",
@@ -48,16 +63,20 @@ class ProgramBackupTest {
             "observations" to 0, "drafts" to 0, "healthStates" to 0, "pendingDeletions" to 0,
             "exercises" to 1, "photos" to 0, "routines" to 0, "routineItems" to 0
         )
-        val versionCounts = if (version == 2) {
-            counts + mapOf("programEnrollment" to 0, "programLinks" to 1, "assistantMemories" to 0)
-        } else {
-            counts
-        }
+        val versionCounts = counts +
+            if (version >=
+                2
+            ) {
+                mapOf("programEnrollment" to 0, "programLinks" to 1, "assistantMemories" to (if (version == 4) 1 else 0))
+            } else {
+                emptyMap()
+            }
+        val manifestCounts = versionCounts + if (version >= 3) mapOf("programDayOverrides" to 0) else emptyMap()
         val entries = payload.mapValues { (_, bytes) ->
             val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             BackupEntry(bytes.size.toLong(), sha)
         }
-        val manifest = BackupManifest(version, "2026-11-20T12:00:00Z", "1.0", versionCounts, entries)
+        val manifest = BackupManifest(version, "2026-11-20T12:00:00Z", "1.0", manifestCounts, entries)
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->
             val manifestAndPayload = mapOf("manifest.json" to Json.encodeToString(manifest).encodeToByteArray()) + payload
@@ -72,24 +91,36 @@ class ProgramBackupTest {
             val restored = BackupArchive.read(bytes.toByteArray().inputStream(), storage) {}
             assertEquals(version, restored.manifest.formatVersion)
             assertEquals(emptyList<ProgramDayOverride>(), restored.data.programDayOverrides)
-            val expectedLinks = if (version == 2) listOf(ProgramExerciseLink("leg_press", exerciseId)) else emptyList()
+            val expectedLinks = if (version >= 2) listOf(ProgramExerciseLink("leg_press", exerciseId)) else emptyList()
             assertEquals(expectedLinks, restored.data.programLinks)
             assertEquals(equipmentId, restored.data.exercises.single().equipmentId)
             assertNull(restored.data.programEnrollment)
-            assertEquals(emptyList<AssistantMemory>(), restored.data.assistantMemories)
         } finally {
             storage.deleteRecursively()
         }
     }
 
-    @Test fun roundTripsCustomDayWithMachineLinksAndConfirmedMemories() {
+    @Test fun roundTripsCustomDayWithMachineLinks() {
         val exercise = Exercise(name = "Personal machine")
-        val memory = AssistantMemory(newId(), "reminder", exercise.id, "Seat 4", newId())
+        val time = "2026-11-20T12:00:00Z"
+        val active = WorkoutEntity(journalDate = "2026-11-20", zoneId = "UTC", createdAt = time, modifiedAt = time)
+        val timed = active.copy(id = newId(), state = "COMPLETED", activeKey = null, durationSeconds = 20, timedVisit = true)
+        val item = SessionItem(
+            workoutId = active.id,
+            exerciseId = exercise.id,
+            equipmentId = exercise.equipmentId,
+            name = exercise.name,
+            category = exercise.category,
+            basis = exercise.basis
+        )
+        val set = SessionSet(itemId = item.id, rawReps = "10", repsEntered = true, rawLoad = "20", suggestedLoad = "20")
         val original = JournalSnapshot(
             exercises = listOf(exercise),
+            workouts = listOf(active, timed),
+            items = listOf(item),
+            sets = listOf(set),
             programEnrollment = ProgramEnrollment(programId = "rauhallinen-aloitus", catalogVersion = 1, baselineDate = "2026-11-20"),
             programLinks = listOf(ProgramExerciseLink("leg_press", exercise.id)),
-            assistantMemories = listOf(memory),
             programDayOverrides = listOf(customDay(exercise))
         )
         val storage = Files.createTempDirectory("inshape-backup-test").toFile()
@@ -97,12 +128,14 @@ class ProgramBackupTest {
             val bytes = ByteArrayOutputStream()
             BackupArchive.write(original, { error("No fixture photos") }, bytes, "2026-11-20T12:00:00Z", "test")
             val restored = BackupArchive.read(bytes.toByteArray().inputStream(), storage) {}
-            assertEquals(3, restored.manifest.formatVersion)
+            assertEquals(5, restored.manifest.formatVersion)
+            assertNull(restored.manifest.counts["assistantMemories"])
             assertEquals(1, restored.manifest.counts["programDayOverrides"])
             assertEquals(original.programDayOverrides, restored.data.programDayOverrides)
             assertEquals(original.programEnrollment, restored.data.programEnrollment)
             assertEquals(original.programLinks, restored.data.programLinks)
-            assertEquals(listOf(memory), restored.data.assistantMemories)
+            assertEquals(set, restored.data.active?.items?.single()?.sets?.single())
+            assertEquals(true, restored.data.history.single().qualifiesForAttendance)
         } finally {
             storage.deleteRecursively()
         }

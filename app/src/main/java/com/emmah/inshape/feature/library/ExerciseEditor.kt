@@ -70,11 +70,16 @@ fun ExerciseEditor(
         data.exercises.any { it.id == result }
     }
     var exercise by remember(id) {
-        val stored = data.drafts.find {
+        val saved = data.drafts.find {
             it.id == "exercise:$id"
         }?.let { runCatching { Json.decodeFromString<Exercise>(it.payload) }.getOrNull() }
             ?: data.exercises.find { it.id == id }
             ?: Exercise(id = if (id == "new") newId() else id)
+        val stored = if (saved.name.equals("Reiden koukistus istuen", ignoreCase = true)) {
+            saved.copy(name = saved.name.exerciseDisplayName(vm.container.context))
+        } else {
+            saved
+        }
         mutableStateOf(
             if (stored.notes.isBlank()) {
                 stored
@@ -195,7 +200,7 @@ fun ExerciseEditor(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.itemGap)
         ) {
             exercise.links.forEachIndexed { index, link ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                     TextField(link.label, stringResource(R.string.link_label), { text ->
                         edit(exercise.copy(links = exercise.links.toMutableList().also { it[index] = link.copy(label = text) }))
                     }, modifier = Modifier.weight(1f), singleLine = true)

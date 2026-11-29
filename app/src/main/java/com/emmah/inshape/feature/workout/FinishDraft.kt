@@ -1,11 +1,13 @@
 package com.emmah.inshape.feature.workout
 
 import com.emmah.inshape.data.Workout
+import com.emmah.inshape.data.hasEnteredValues
 import com.emmah.inshape.data.parseWholeMinutesToSeconds
 import com.emmah.inshape.data.parseWorkoutInstant
 import com.emmah.inshape.ui.theme.dateTime
 import com.emmah.inshape.ui.theme.displayedIntervalSeconds
 import com.emmah.inshape.ui.theme.workoutTime
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
@@ -69,4 +71,12 @@ fun finishDuration(draft: FinishDraft, recordedStart: String?): Long? = if (draf
     (draft.fixedStart ?: recordedStart)?.let { displayedIntervalSeconds(Instant.parse(it), Instant.parse(draft.end)).coerceAtLeast(0) }
 }
 
-fun nothingRecorded(workout: Workout, note: String): Boolean = !workout.hasPerformedWork && note.isBlank()
+internal fun actualFinishDuration(draft: FinishDraft, recordedStart: String?): Long? {
+    if (draft.unknownTimes) return parseWholeMinutesToSeconds(draft.minutes)
+    val start = draft.fixedStart ?: recordedStart ?: return null
+    return Duration.between(Instant.parse(start), Instant.parse(draft.end)).seconds.takeIf { it > 0 }
+}
+
+fun nothingRecorded(workout: Workout, note: String, durationSeconds: Long? = null): Boolean =
+    !workout.hasPerformedWork && note.isBlank() && (durationSeconds ?: 0) <= 0 &&
+        workout.pendingItems.none { item -> item.sets.any { it.hasEnteredValues } }

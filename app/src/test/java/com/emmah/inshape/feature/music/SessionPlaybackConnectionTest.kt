@@ -11,7 +11,6 @@ import androidx.media3.session.SessionCommand
 import com.emmah.inshape.R
 import java.time.Duration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,15 +33,12 @@ class SessionPlaybackConnectionTest {
         try {
             playback.playAfterCurrent(track)
             playback.start(listOf(track), track.id)
-            playback.assistantGain("guide", 0.25f)
             playback.stop()
             playback.start(listOf(track), shuffle = true)
-            playback.assistantGain("guide", null)
             val commands = ReflectionHelpers.getField<ArrayDeque<Pair<SessionCommand, Bundle>>>(playback, "pendingCommands")
-            assertEquals(listOf(endPlayback, chooseQueue, assistantGainChange), commands.map { it.first })
+            assertEquals(listOf(endPlayback, chooseQueue), commands.map { it.first })
             assertEquals(listOf(track.id), commands[1].second.getStringArrayList(MUSIC_IDS))
             assertTrue(commands[1].second.getBoolean(MUSIC_SHUFFLE))
-            assertFalse(commands[2].second.containsKey("gain"))
             playback.disconnect()
             assertEquals(0, context.unbinds)
             assertEquals(1, context.binds)

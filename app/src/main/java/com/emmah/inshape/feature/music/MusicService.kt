@@ -52,7 +52,6 @@ internal val playNext = SessionCommand("com.emmah.inshape.PLAY_NEXT", Bundle.EMP
 internal val endPlayback = SessionCommand("com.emmah.inshape.END_PLAYBACK", Bundle.EMPTY)
 internal val jumpToOccurrence = SessionCommand("com.emmah.inshape.JUMP_TO_OCCURRENCE", Bundle.EMPTY)
 internal val seekInOccurrence = SessionCommand("com.emmah.inshape.SEEK_IN_OCCURRENCE", Bundle.EMPTY)
-internal val assistantGainChange = SessionCommand("com.emmah.inshape.ASSISTANT_GAIN", Bundle.EMPTY)
 internal const val MUSIC_ERROR = "musicError"
 internal const val MUSIC_IDS = "trackIds"
 internal const val MUSIC_SHUFFLE = "shuffle"
@@ -74,28 +73,10 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
     private val queueMutations = Mutex()
     private val failedOccurrences = mutableSetOf<String>()
     private var lastSnapshot: QueueSnapshot? = null
-    private var assistantOwner: String? = null
-    private var assistantWatchdog: Job? = null
-    private var musicGain = 1f
-    private var duckGain: Float? = null
-    private var listeningWorkoutId: String? = null
-    private var listeningInterval: ListeningInterval? = null
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (!restoring) saveQueue()
-            reconcileListening()
         }
-
-        override fun onVolumeChanged(volume: Float) {
-            val reduction = duckGain
-            if (reduction == null) {
-                musicGain = volume
-            } else if (volume != musicGain * reduction) {
-                musicGain = volume
-                this@MusicService.player.volume = volume * reduction
-            }
-        }
-
         override fun onPlayerError(error: PlaybackException) {
             recoverPlayback()
         }
@@ -129,15 +110,6 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
                 .apply { setSmallIcon(R.drawable.ic_stat_music) }
         )
         player.addListener(playerListener)
-        scope.launch {
-            (application as InShapeApplication).container.repository.changes.collect { journal ->
-                val workoutId = journal.active?.row?.id
-                if (listeningWorkoutId != workoutId) {
-                    listeningWorkoutId = workoutId
-                    reconcileListening()
-                }
-            }
-        }
         restoration = scope.launch {
             try {
                 restoreQueue()
@@ -153,7 +125,6 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
             while (isActive) {
                 delay(12_000)
                 if (player.isPlaying) {
-                    checkpointListening()
                     failedOccurrences.clear()
                     saveQueue()
                 }
@@ -178,7 +149,7 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
             if (ownController) {
                 commands.add(
                     chooseQueue
-                ).add(playNext).add(endPlayback).add(jumpToOccurrence).add(seekInOccurrence).add(assistantGainChange)
+                ).add(playNext).add(endPlayback).add(jumpToOccurrence).add(seekInOccurrence)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailablePlayerCommands(defaults)
@@ -193,22 +164,10 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
             args: Bundle
         ): ListenableFuture<SessionResult> {
             val result = SettableFuture.create<SessionResult>()
-            when {
-                controller.uid != Process.myUid() -> result.set(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
-
-                command == assistantGainChange -> {
-                    val owner = args.getString("owner")
-                    if (owner != null && owner.length <= 64) {
-                        if (args.containsKey("gain")) {
-                            setAssistantGain(owner, args.getFloat("gain").coerceIn(0f, 1f))
-                        } else {
-                            releaseAssistantGain(owner)
-                        }
-                    }
-                    result.set(SessionResult(SessionResult.RESULT_SUCCESS))
-                }
-
-                else -> dispatchQueueCommand(command, args, result)
+            if (controller.uid == Process.myUid()) {
+                dispatchQueueCommand(command, args, result)
+            } else {
+                result.set(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
             }
             return result
         }
@@ -231,51 +190,6 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
                 }
             }
         }
-    }
-
-    private fun setAssistantGain(owner: String, gain: Float) {
-        if (duckGain == null) musicGain = player.volume
-        assistantOwner = owner
-        duckGain = gain
-        player.volume = musicGain * gain
-        assistantWatchdog?.cancel()
-        assistantWatchdog = scope.launch {
-            delay(45_000)
-            releaseAssistantGain(owner)
-        }
-    }
-
-    private fun releaseAssistantGain(owner: String) {
-        if (assistantOwner != owner) return
-        assistantOwner = null
-        duckGain = null
-        assistantWatchdog?.cancel()
-        assistantWatchdog = null
-        player.volume = musicGain
-    }
-
-    private data class ListeningInterval(val event: ListeningEvent, val occurrenceId: String, val startedElapsed: Long)
-
-    private fun reconcileListening() {
-        val workout = listeningWorkoutId
-        val item = player.currentMediaItem?.takeIf { player.isPlaying && player.volume > 0f && workout != null }
-        val previous = listeningInterval
-        if (previous != null && (item?.mediaId != previous.occurrenceId || workout != previous.event.workoutId)) {
-            checkpointListening()
-            listeningInterval = null
-        }
-        if (listeningInterval == null && item != null && workout != null) {
-            listeningInterval = ListeningInterval(
-                ListeningEvent(UUID.randomUUID().toString(), item.trackId, workout, java.time.Instant.now().toString(), 0),
-                item.mediaId,
-                android.os.SystemClock.elapsedRealtime()
-            )
-        }
-    }
-
-    private fun checkpointListening() {
-        val interval = listeningInterval ?: return
-        store.recordListening(interval.event.copy(playedMs = android.os.SystemClock.elapsedRealtime() - interval.startedElapsed))
     }
 
     private suspend fun handleQueueCommand(command: SessionCommand, args: Bundle, request: Long) {
@@ -433,8 +347,6 @@ class MusicService(private val ioDispatcher: CoroutineDispatcher = Dispatchers.I
 
     override fun onDestroy() {
         if (!restoring) saveQueue()
-        checkpointListening()
-        assistantOwner?.let(::releaseAssistantGain)
         scope.cancel()
         player.removeListener(playerListener)
         session.release()

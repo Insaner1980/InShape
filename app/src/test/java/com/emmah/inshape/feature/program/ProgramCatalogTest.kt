@@ -21,20 +21,22 @@ class ProgramCatalogTest {
             catalog.programs.map { it.id }
         )
         val days = catalog.programs.flatMap { it.sessions }
-        assertEquals(listOf(6, 6, 6, 5, 5, 5), days.map { it.exercises.size })
+        assertEquals(listOf(7, 7, 6, 6, 5, 6), days.map { it.exercises.size })
         val slots = days.flatMap { it.exercises }
-        assertEquals(11, slots.map { it.exerciseId }.distinct().size)
+        assertEquals(12, slots.map { it.exerciseId }.distinct().size)
         assertEquals(4, slots.count { it.target.perSide })
         assertEquals(120, slots.first().restSeconds)
         assertEquals(60, days.first().exercises.last().restSeconds)
         assertEquals(10..15, slots.first().target.min..slots.first().target.max)
         assertEquals(6..10, days.first().exercises.last().alternatives.single().target!!.let { it.min..it.max })
         val keys = slots.flatMap { slot -> listOf(slot.exerciseId) + slot.alternatives.map { it.exerciseId } }.toSet()
-        assertEquals(19, keys.size)
+        assertEquals(20, keys.size)
         assertTrue(keys.all { programArtwork(it) != null })
         assertEquals("Rintapunnerrus laitteessa", catalog.guideName("machine_chest_press"))
         assertEquals("Vatsarutistus laitteessa", catalog.guideName("machine_crunch"))
         assertEquals("Pystypunnerrus laitteessa", catalog.guideName("machine_shoulder_press"))
+        assertEquals("Polven koukistus istuen", catalog.guideName("seated_leg_curl"))
+        assertEquals("Polven ojennus istuen", catalog.guideName("seated_leg_extension"))
         mapOf(
             "machine_chest_press" to "Rintapunnerruslaite",
             "machine_crunch" to "Vatsarutistuslaite",

@@ -26,12 +26,9 @@ import androidx.room.Upsert
         HealthOutbox::class,
         ProgramEnrollment::class,
         ProgramExerciseLink::class,
-        ProgramDayOverride::class,
-        AssistantDraft::class,
-        AssistantReceipt::class,
-        AssistantMemory::class
+        ProgramDayOverride::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(JournalConverters::class, ProgramConverters::class)
@@ -43,36 +40,6 @@ abstract class JournalDatabase : RoomDatabase() {
 // Room exposes typed operations for each journal table through this generated DAO.
 @Suppress("TooManyFunctions")
 interface JournalDao {
-    @Query("SELECT * FROM AssistantDraft WHERE `key` = :key")
-    suspend fun assistantDraft(key: String): AssistantDraft?
-
-    @Query("SELECT * FROM AssistantReceipt WHERE id = :id")
-    suspend fun assistantReceipt(id: String): AssistantReceipt?
-
-    @Query("SELECT * FROM AssistantMemory")
-    suspend fun assistantMemories(): List<AssistantMemory>
-
-    @Upsert suspend fun put(value: AssistantDraft)
-
-    @Upsert suspend fun put(value: AssistantReceipt)
-
-    @Upsert suspend fun put(value: AssistantMemory)
-
-    @Query("DELETE FROM AssistantDraft WHERE `key` = :key AND id = :id")
-    suspend fun deleteAssistantDraft(key: String, id: String)
-
-    @Query("DELETE FROM AssistantMemory WHERE id = :id AND revision = :revision")
-    suspend fun deleteAssistantMemory(id: String, revision: Long)
-
-    @Query("DELETE FROM AssistantDraft")
-    suspend fun clearAssistantDrafts()
-
-    @Query("DELETE FROM AssistantReceipt")
-    suspend fun clearAssistantReceipts()
-
-    @Query("DELETE FROM AssistantMemory")
-    suspend fun clearAssistantMemories()
-
     @Query("SELECT * FROM ProgramEnrollment WHERE slot = 1")
     suspend fun programEnrollment(): ProgramEnrollment?
 

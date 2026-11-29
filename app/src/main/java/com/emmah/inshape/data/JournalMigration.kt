@@ -57,3 +57,19 @@ internal val journalMigration3To4 = object : Migration(3, 4) {
         )
     }
 }
+
+internal val journalMigration4To5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE WorkoutEntity ADD COLUMN timedVisit INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE SessionSet ADD COLUMN loadEntered INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE SessionSet ADD COLUMN repsEntered INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+internal val journalMigration5To6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE AssistantDraft")
+        db.execSQL("DROP TABLE AssistantReceipt")
+        db.execSQL("DROP TABLE AssistantMemory")
+    }
+}

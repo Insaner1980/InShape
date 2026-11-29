@@ -49,15 +49,7 @@ data class PlaybackState(
     val error: String? = null
 )
 
-fun interface AssistantAudioDucking {
-    fun assistantGain(owner: String, reduction: Float?)
-}
-
-interface MusicPlayback : AssistantAudioDucking {
-    override fun assistantGain(owner: String, reduction: Float?) {
-        // Playback without a media session has no audio output to duck.
-    }
-
+interface MusicPlayback {
     val state: StateFlow<PlaybackState>
     fun start(tracks: List<MusicTrack>, startId: String? = null, shuffle: Boolean = false)
     fun playAfterCurrent(track: MusicTrack)
@@ -397,16 +389,6 @@ internal class SessionPlayback(private val context: Context) : MusicPlayback {
     }
 
     override fun stop() = send(endPlayback)
-
-    override fun assistantGain(owner: String, reduction: Float?) {
-        send(
-            assistantGainChange,
-            Bundle().apply {
-                putString("owner", owner)
-                if (reduction != null) putFloat("gain", reduction)
-            }
-        )
-    }
 }
 
 private fun MediaItem.toQueuedSong(index: Int) = QueuedSong(

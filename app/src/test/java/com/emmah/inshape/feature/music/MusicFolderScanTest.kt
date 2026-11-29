@@ -1,7 +1,6 @@
 package com.emmah.inshape.feature.music
 
-import android.content.ContentProvider
-import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.database.MatrixCursor
 import android.media.MediaMetadataRetriever
@@ -82,7 +81,9 @@ class MusicFolderScanTest {
             )
 
             val playlist = store.create("Saved song", listOf(tagged.id))
-            store.setEnergy(tagged.id, "steady")
+            app.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null).use { legacy ->
+                legacy.execSQL("UPDATE MusicTrack SET energy = 'steady' WHERE id = ?", arrayOf(tagged.id))
+            }
             file.writeBytes(byteArrayOf(1, 2, 3))
             store.scanAndWait()
             val replaced = store.catalogMatching { catalog ->
@@ -120,13 +121,10 @@ class MusicFolderScanTest {
         scanning.first { !it }
     }
 
-    private suspend fun MusicStore.catalogMatching(matches: (MusicCatalog) -> Boolean) =
-        withTimeout(10_000) { catalog.first(matches) }
+    private suspend fun MusicStore.catalogMatching(matches: (MusicCatalog) -> Boolean) = withTimeout(10_000) { catalog.first(matches) }
 
-    class MusicDocumentsProvider : ContentProvider() {
+    class MusicDocumentsProvider : MusicContentProviderFixture() {
         lateinit var file: File
-
-        override fun onCreate(): Boolean = true
 
         override fun query(
             uri: Uri,
@@ -170,14 +168,6 @@ class MusicFolderScanTest {
             }
             return descriptor
         }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
-        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
-
-        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
     }
 
     private companion object {

@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +39,8 @@ class JournalPersistenceTest {
             repo.setSetCompleted(set, true)
             val unfinished = repo.addSet(item)
             repo.saveSetDraft(unfinished, "27.", "")
+            val timed = repo.createPastWorkout("2026-11-12", "Gym")
+            repo.finishWorkout(timed, WorkoutTiming(clearTimes = true, durationSeconds = 1200))
             repo.saveEditorDraft(
                 EditorDraft(
                     "exercise:new",
@@ -53,7 +56,10 @@ class JournalPersistenceTest {
             assertEquals(ids.first(), snapshot.active!!.row.id)
             assertEquals("27.5", snapshot.sets.first { it.id == set }.load)
             assertEquals("27.", snapshot.sets.first { it.id == unfinished }.rawLoad)
+            assertTrue(snapshot.sets.first { it.id == unfinished }.loadEntered)
             assertNull(snapshot.sets.first { it.id == unfinished }.completedAt)
+            assertEquals(timed, snapshot.history.single().row.id)
+            assertTrue(snapshot.history.single().qualifiesForAttendance)
             assertEquals("unfinished form", snapshot.drafts.single().payload)
             assertEquals(item, snapshot.active!!.row.currentItemId)
         } finally {

@@ -1,9 +1,18 @@
 package com.emmah.inshape.feature.progress
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.emmah.inshape.R
 import com.emmah.inshape.RedesignInteractionFixture
@@ -23,6 +32,50 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ProgressComparisonCoverageTest : RedesignInteractionFixture() {
+    @Test fun trackingStartsWithTheFirstWorkoutWeekAndKeepsSubsequentRestWeeks() {
+        val workouts = listOf("2026-11-25", "2026-11-27").map { date ->
+            workout(date, date).copy(timedVisit = true, durationSeconds = 600)
+        } + workout("earlier-note", "2026-09-07")
+        val data = JournalSnapshot(workouts = workouts)
+        val date = mutableStateOf(LocalDate.parse("2026-11-27"))
+        compose.setContent { InShapeTheme { ProgressScreen(data, date.value) } }
+        click(ui(R.string.weekly_counts))
+        for (period in listOf(R.string.weeks_12, R.string.weeks_4, R.string.all)) {
+            click(ui(period))
+            compose.onNodeWithText(ui(R.string.week_of_date, "23.11.")).assertExists()
+            compose.onNodeWithText(ui(R.string.week_of_date, "16.11.")).assertDoesNotExist()
+            compose.onNodeWithText(ui(R.string.average_completed_weeks)).assertDoesNotExist()
+        }
+        compose.runOnIdle { date.value = date.value.plusWeeks(2) }
+        compose.onNodeWithText(ui(R.string.week_of_date, "30.11.")).assertExists()
+        compose.onNodeWithText("1,0").assertExists()
+    }
+
+    @Test fun sparseAttendanceShowsBothTrainingDaysAndSwitchesToWeeksForLongerHistory() {
+        val records = listOf("2026-11-11", "2026-11-13", "2026-01-02").map { date ->
+            workout(date, date).copy(timedVisit = true, durationSeconds = 600)
+        } + workout("note", "2026-11-12")
+        val data = JournalSnapshot(workouts = records)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.15f)) {
+                InShapeTheme { Box(Modifier.width(320.dp)) { ProgressScreen(data, today) } }
+            }
+        }
+
+        val days = "ke 11.11., 1 treeni. pe 13.11., 1 treeni"
+        fun assertTrainingDays() {
+            compose.onNodeWithText(quantity(R.plurals.workout_count, 2)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription(days).performScrollTo().assertIsDisplayed()
+        }
+        assertTrainingDays()
+        click(ui(R.string.weeks_4))
+        assertTrainingDays()
+        click(ui(R.string.all))
+        compose.onNodeWithText(quantity(R.plurals.workout_count, 3)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(ui(R.string.weekly_counts_description)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(days).assertDoesNotExist()
+    }
+
     @Test fun exerciseListAndChartKeepAssistanceSeparateFromLoad() {
         val weight = MeasurementBasis.Weight
         val assistance = MeasurementBasis.Assistance

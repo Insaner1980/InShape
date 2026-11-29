@@ -87,15 +87,19 @@ class ReminderScheduler(private val context: Context) {
         val time = LocalTime.parse(settings.reminderTime)
         val schedule = "${days.joinToString()},$time,${now.zone.id}"
         val occurrence = scheduled.getString(OCCURRENCE, null)
-        if (!reschedule && occurrence != null && scheduled.getString(SCHEDULE, null) == schedule) {
-            if (delivered != occurrence) {
+        if (occurrence != null && scheduled.getString(SCHEDULE, null) == schedule) {
+            val trigger = scheduled.getLong(TRIGGER, now.toInstant().toEpochMilli())
+            val startOfDay = now.toLocalDate().atStartOfDay(now.zone).toInstant().toEpochMilli()
+            val dueToday = trigger in startOfDay..now.toInstant().toEpochMilli()
+            if (delivered == occurrence || (reschedule && dueToday)) {
+                deliver(settings)
+            } else if (!reschedule) {
                 if (alarmIntent(occurrence, PendingIntent.FLAG_NO_CREATE) == null) {
                     // Recreate the same occurrence if Android has discarded its intent.
-                    setAlarm(occurrence, scheduled.getLong(TRIGGER, now.toInstant().toEpochMilli()))
+                    setAlarm(occurrence, trigger)
                 }
                 return
             }
-            deliver(settings)
         }
         cancelScheduledAlarm()
         val next = if (allowed()) nextReminder(days, time, now) else null

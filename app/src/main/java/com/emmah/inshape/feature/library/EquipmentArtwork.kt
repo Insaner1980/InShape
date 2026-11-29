@@ -32,13 +32,20 @@ private val catalog = buildMap {
         "Ylätalja"
     )
     add(
-        R.drawable.art_exercises_seated_row,
+        R.drawable.art_exercises_machine_row,
         Strength,
         "Seated row",
+        "Machine row",
         "Vaakasoutu laitteessa",
+        "Yläselän soutu"
+    )
+    add(
+        R.drawable.art_exercises_seated_row,
+        Strength,
         "Seated cable row",
         "Low cable row",
         "Alatalja",
+        "Alataljalaite",
         "Alataljasoutu"
     )
     add(
@@ -51,21 +58,19 @@ private val catalog = buildMap {
         "Rintaprässi"
     )
     add(
-        R.drawable.art_exercises_leg_curl,
+        R.drawable.art_exercises_leg_extension_curl,
         Strength,
+        "Leg extension",
+        "Knee extension machine",
+        "Polven ojennus istuen",
+        "Reisiojennus",
+        "Reiden ojennus",
+        "Reiden ojennus ja koukistus",
         "Seated leg curl",
         "Leg curl",
+        "Polven koukistus istuen",
         "Reisikoukistus istuen",
         "Reiden koukistus istuen"
-    )
-    add(
-        R.drawable.art_exercises_leg_press,
-        Strength,
-        "45 degree leg press",
-        "45° leg press",
-        "Leg press",
-        "Jalkaprässi 45°",
-        "Jalkaprässi"
     )
     add(
         R.drawable.art_exercises_stationary_bike,
@@ -147,6 +152,7 @@ private val catalog = buildMap {
         "Seated dip machine",
         "Triceps press machine",
         "Ojentajaprässi",
+        "Dippipunnerruslaite",
         "Dippiprässi"
     )
     add(
@@ -157,14 +163,6 @@ private val catalog = buildMap {
         "Pullover-laite"
     )
     add(
-        R.drawable.art_exercises_leg_extension,
-        Strength,
-        "Leg extension",
-        "Knee extension machine",
-        "Reisiojennus",
-        "Reiden ojennus"
-    )
-    add(
         R.drawable.art_exercises_prone_leg_curl,
         Strength,
         "Prone leg curl",
@@ -172,10 +170,13 @@ private val catalog = buildMap {
         "Reisikoukistus maaten"
     )
     add(
-        R.drawable.art_exercises_horizontal_leg_press,
+        R.drawable.art_exercises_leg_press,
         Strength,
         "Horizontal leg press",
         "Seated horizontal leg press",
+        "Leg press",
+        "Jalkaprässi",
+        "Jalkaprässi istuen",
         "Vaakajalkaprässi"
     )
     add(
@@ -208,6 +209,10 @@ private val catalog = buildMap {
         "Hip abductor/adductor",
         "Loitonnuslaite",
         "Lähennyslaite",
+        "Reiden lähennys",
+        "Reiden loitonnus",
+        "Reiden lähennys-loitonnus",
+        "Reiden lähennys ja loitonnus",
         "Loitonnus ja lähennys"
     )
     add(
@@ -244,13 +249,15 @@ private val catalog = buildMap {
         Strength,
         "Seated back extension machine",
         "Back extension machine",
-        "Selänojennuslaite"
+        "Selänojennuslaite",
+        "Selänojennus laitteessa"
     )
     add(
         R.drawable.art_exercises_torso_rotation,
         Strength,
         "Torso rotation machine",
         "Rotary torso",
+        "Vartalon kiertolaite",
         "Vartalonkiertolaite"
     )
     add(

@@ -40,6 +40,7 @@ fun activeWorkoutNotification(context: Context, notice: ActiveNotice?): Notifica
         context,
         request,
         Intent(context, MainActivity::class.java).setAction(action)
+            .setData(Uri.Builder().scheme("inshape").authority("active-workout").appendPath(notice.id).build())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )

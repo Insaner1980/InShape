@@ -2,7 +2,6 @@ package com.emmah.inshape.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -42,18 +39,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import com.emmah.inshape.R
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.InShapeType
+import com.emmah.inshape.ui.theme.finnishLocale
 
 @Composable
 fun InShapeCard(
@@ -71,26 +73,44 @@ fun InShapeCard(
     },
     onClick: (() -> Unit)? = null,
     gap: Dp = Dimens.inner,
-    wash: Brush? = null,
+    shape: Shape = if (inset) InShapeShapes.field else InShapeShapes.card,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val body: @Composable () -> Unit = {
         Column(
-            Modifier.then(if (wash == null) Modifier else Modifier.background(wash)).padding(contentPadding),
+            Modifier.padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(gap),
             content = content
         )
     }
     val card = modifier.fillMaxWidth()
     val colors = InShapeTheme.colors
-    val shape = if (inset) InShapeShapes.field else InShapeShapes.card
-    val border = if (inset || wash != null || color == colors.ink) null else BorderStroke(Dimens.line, borderColor)
+    val border = if (inset || color == colors.ink) null else BorderStroke(Dimens.line, borderColor)
     val background = if (inset) colors.surface else color
     if (onClick == null) {
         Surface(card, shape = shape, border = border, color = background, contentColor = colors.text, content = body)
     } else {
         Surface(onClick, card, shape = shape, border = border, color = background, contentColor = colors.text, content = body)
     }
+}
+
+@Composable
+internal fun GroupedPanel(
+    modifier: Modifier = Modifier,
+    color: Color = InShapeTheme.colors.surface,
+    contentPadding: PaddingValues = PaddingValues(Dimens.inner),
+    gap: Dp = Dimens.itemGap,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    InShapeCard(
+        modifier,
+        color = color,
+        borderColor = InShapeTheme.colors.divider,
+        contentPadding = contentPadding,
+        gap = gap,
+        shape = InShapeShapes.panel,
+        content = content
+    )
 }
 
 // Pages share the navigation host's snackbar queue so pending messages can follow a route change.
@@ -167,11 +187,16 @@ fun PushedHeader(
     title: String = "",
     trailingText: Boolean = false,
     titleContent: (@Composable () -> Unit)? = null,
+    displayTitle: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = InShapeTheme.colors
     TopAppBar(
-        title = titleContent ?: { if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleLarge) },
+        title = titleContent ?: {
+            if (title.isNotEmpty()) {
+                if (displayTitle) DisplayHeading(title) else Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+        },
         modifier = modifier,
         navigationIcon = {
             HeaderIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
@@ -245,11 +270,49 @@ fun ResponsiveRow(modifier: Modifier = Modifier, content: @Composable FlowRowSco
 }
 
 @Composable
+fun DisplayHeading(
+    title: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = InShapeType.pageHeading,
+    color: Color = Color.Unspecified,
+    mixedCase: Boolean = false
+) {
+    Text(
+        if (mixedCase) title else title.uppercase(finnishLocale),
+        modifier.semantics {
+            heading()
+            text = AnnotatedString(title)
+        },
+        color = color,
+        style = style
+    )
+}
+
+private val displayNumber = Regex("[0-9]+(?:[,.][0-9]+)?")
+
+@Composable
+fun DisplayValue(value: String, modifier: Modifier = Modifier, style: TextStyle = InShapeType.summaryValue) {
+    val text = androidx.compose.runtime.remember(value, style) {
+        buildAnnotatedString {
+            append(value)
+            displayNumber.findAll(value).forEach { number ->
+                addStyle(style.toSpanStyle(), number.range.first, number.range.last + 1)
+            }
+        }
+    }
+    Text(
+        text,
+        modifier,
+        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = style.lineHeight)
+    )
+}
+
+@Composable
 fun ScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
-    titleStyle: TextStyle = MaterialTheme.typography.headlineLarge,
+    warm: Boolean = false,
+    subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -257,24 +320,32 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.innerSmall)
     ) {
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = titleStyle,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(Modifier.weight(1f)) {
+            DisplayHeading(title, style = if (warm) InShapeType.warmHeading else InShapeType.pageHeading, mixedCase = warm)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = InShapeTheme.colors.textSecondary)
+            }
+        }
         trailing?.invoke()
     }
 }
 
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+internal fun MainPageHeader(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = Dimens.screenPadding, end = Dimens.screenPadding, top = Dimens.screenTop),
+        verticalArrangement = Arrangement.spacedBy(Dimens.itemGap),
+        content = content
+    )
+}
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier, warm: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
     ResponsiveRow(modifier.padding(top = Dimens.sectionGap - Dimens.itemGap)) {
         Text(
             text,
-            Modifier.weight(1f).align(Alignment.CenterVertically),
-            style = MaterialTheme.typography.titleLarge,
+            Modifier.weight(1f).align(Alignment.CenterVertically).semantics { if (warm) heading() },
+            style = if (warm) InShapeType.warmSection else MaterialTheme.typography.titleLarge,
             color = InShapeTheme.colors.text
         )
         trailing?.invoke()

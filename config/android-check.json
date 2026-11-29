@@ -16,6 +16,7 @@
         "main",
         "debug",
         "test",
+        "testDebug",
         "androidTest",
         "sharedTest"
       ]

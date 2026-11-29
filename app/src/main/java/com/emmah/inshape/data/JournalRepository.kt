@@ -50,7 +50,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             dao.checkIns(),
             dao.observations(),
             dao.preferences() ?: Preferences(), dao.drafts(), dao.healthStates(), dao.outbox(),
-            dao.programEnrollment(), dao.programLinks(), dao.assistantMemories(), dao.programDayOverrides()
+            dao.programEnrollment(), dao.programLinks(), dao.programDayOverrides()
         )
     }
     val changes: Flow<JournalSnapshot> = db.invalidationTracker.createFlow(
@@ -69,8 +69,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         "HealthOutbox",
         "ProgramEnrollment",
         "ProgramExerciseLink",
-        "ProgramDayOverride",
-        "AssistantMemory"
+        "ProgramDayOverride"
     ).map {
         snapshot()
     }
@@ -108,6 +107,15 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             dao.deleteDraft(draftId)
             exercise.id
         }
+    internal suspend fun ensureGymExercises() = db.withTransaction {
+        val saved = dao.exercises()
+        for (exercise in gymExercises) {
+            if (saved.none { it.id == exercise.id || it.name.trim().equals(exercise.name, ignoreCase = true) }) {
+                dao.put(exercise)
+            }
+        }
+    }
+
     suspend fun setExerciseFavorite(id: String, favorite: Boolean) = db.withTransaction {
         val exercise = dao.exercises().first { it.id == id }
         dao.put(exercise.copy(favorite = favorite))
@@ -219,9 +227,25 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         dao.put(ProgramEnrollment(programId = program.id, catalogVersion = catalogVersion, baselineDate = LocalDate.now(clock).toString()))
     }
 
-    suspend fun setProgramWeek(id: String, week: Int) = db.withTransaction {
+    suspend fun saveProgramPreparation(catalog: ProgramCatalog, visit: ProgramVisit) = db.withTransaction {
+        val current = dao.programEnrollment()
+        requireUi(current?.copy(phaseWeek = visit.enrollment.phaseWeek) == visit.enrollment, R.string.program_day_changed)
+        requireUi(visit.slots.all { it.exerciseId in visit.choices }, R.string.choose_equipment_each)
+        val selected = visit.day.exercises.filter { it.exerciseId in visit.choices }
+        val resolved = resolveProgramChoices(selected, visit.choices)
+        val prepared = visit.day.copy(
+            mode = visit.mode,
+            shortSets = visit.shortSets,
+            exercises = visit.day.exercises.map { slot ->
+                if (slot.exerciseId in resolved) slot.copy(preferredExerciseId = resolved.getValue(slot.exerciseId)) else slot
+            }
+        )
+        saveProgramDays(catalog, visit.enrollment.programId, listOf(prepared), listOfNotNull(visit.expectedOverride), emptyList())
+    }
+
+    suspend fun setProgramWeek(id: String, week: Int, durationWeeks: Int = 8) = db.withTransaction {
         val enrollment = dao.programEnrollment()
-        requireUi(enrollment?.id == id && week in 1..8, R.string.program_changed)
+        requireUi(enrollment?.id == id && week in 1..durationWeeks, R.string.program_changed)
         dao.put(enrollment.copy(phaseWeek = week))
     }
 
@@ -363,6 +387,10 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                     SessionSet(
                         itemId = itemId,
                         position = index,
+                        suggestedLoad = slot.preparedLoad,
+                        suggestedReps = slot.preparedReps,
+                        rawLoad = slot.preparedLoad.orEmpty(),
+                        rawReps = slot.preparedReps?.toString().orEmpty(),
                         plannedReps = PlannedReps(slot.target.min, slot.target.max, slot.target.perSide)
                     )
                 )
@@ -416,15 +444,8 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         val exercise = dao.exercises().first { it.id == exerciseId }
         requireUi(allowArchived || !exercise.archived, R.string.archived_exercise)
         val workout = dao.workouts().first { it.id == workoutId }
-        val item =
-            SessionItem(
-                workoutId = workoutId, exerciseId = exerciseId, equipmentId = exercise.equipmentId,
-                name = exercise.name, equipmentName = exercise.equipmentName, category = exercise.category, basis = exercise.basis,
-                setup = exercise.settings.joinToString(", ") {
-                    "${it.label}: ${it.value}"
-                },
-                position = (dao.items().filter { it.workoutId == workoutId }.maxOfOrNull { it.position } ?: -1) + 1
-            )
+        val position = (dao.items().filter { it.workoutId == workoutId }.maxOfOrNull { it.position } ?: -1) + 1
+        val item = exercise.sessionItem(workoutId, position)
         dao.put(item)
         dao.put(workout.copy(currentItemId = workout.currentItemId ?: item.id))
         changed(workoutId)
@@ -447,10 +468,17 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         changed(item(itemId).workoutId)
         row.id
     }
-    suspend fun saveSetDraft(setId: String, load: String, reps: String) = db.withTransaction {
+    suspend fun saveSetDraft(setId: String, load: String? = null, reps: String? = null) = db.withTransaction {
         val row = set(setId)
         requireUi(row.completedAt == null, R.string.edit_completed_set)
-        dao.put(row.copy(rawLoad = load, rawReps = reps))
+        dao.put(
+            row.copy(
+                rawLoad = load ?: row.rawLoad,
+                rawReps = reps ?: row.rawReps,
+                loadEntered = load != null || row.loadEntered,
+                repsEntered = reps != null || row.repsEntered
+            )
+        )
         changed(item(row.itemId).workoutId)
     }
     suspend fun setSetCompleted(setId: String, completed: Boolean) = db.withTransaction {
@@ -463,7 +491,9 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                 reps = values.second,
                 completedAt = if (completed) now() else null,
                 rir = if (completed) row.rir else null,
-                perSide = if (completed) row.perSide ?: row.plannedReps?.perSide?.takeIf { it } else null
+                perSide = if (completed) row.perSide ?: row.plannedReps?.perSide?.takeIf { it } else null,
+                loadEntered = false,
+                repsEntered = false
             )
         )
         val item = item(row.itemId)
@@ -484,11 +514,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         val row = set(setId)
         requireNotNull(row.completedAt) { "Failed requirement." }
         val values = validatedSetValues(load, reps)
-        val effort = when {
-            rir == null -> row.rir
-            rir.isBlank() -> null
-            else -> rir.toIntOrNull()?.takeIf { it in 0..20 } ?: throw UiException(R.string.reported_rir_range)
-        }
+        val effort = if (rir == null) row.rir else parseReportedRir(rir)
         dao.put(
             row.copy(load = values.first, reps = values.second, rawLoad = load, rawReps = reps, rir = effort)
         )
@@ -567,9 +593,11 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         id
     }
     suspend fun markItemDone(itemId: String, durationSeconds: Long?, draftId: String? = null) = db.withTransaction {
-        requireUi(durationSeconds == null || durationSeconds > 0, R.string.positive_duration)
         val row = item(itemId)
-        val hasSets = dao.sets().any { it.itemId == itemId && it.completedAt != null }
+        if (!row.isPending || dao.workouts().none { it.id == row.workoutId && it.state != "COMPLETED" }) return@withTransaction
+        requireUi(durationSeconds == null || durationSeconds > 0, R.string.positive_duration)
+        val sets = dao.sets().filter { it.itemId == itemId }.map { confirmEnteredSet(row, it) }
+        val hasSets = sets.any { it.completedAt != null }
         dao.put(
             row.copy(
                 disposition = "DONE",
@@ -581,6 +609,40 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         changed(row.workoutId)
         draftId?.let { dao.deleteDraft(it) }
     }
+
+    private suspend fun confirmEnteredSet(item: SessionItem, row: SessionSet): SessionSet {
+        if (!row.hasEnteredValues) return row
+        val load = row.rawLoad.takeIf { row.loadEntered }.orEmpty()
+        val reps = row.rawReps.takeIf { row.repsEntered }.orEmpty()
+        val (actualLoad, actualReps) = try {
+            validatedSetValues(load, reps)
+        } catch (error: UiException) {
+            throw InvalidWorkoutInput(item.workoutId, item.id, row.id, error.text, cause = error)
+        }
+        val completed = row.copy(
+            load = actualLoad,
+            reps = actualReps,
+            completedAt = now(),
+            perSide = row.perSide ?: row.plannedReps?.perSide?.takeIf { it },
+            loadEntered = false,
+            repsEntered = false
+        )
+        dao.put(completed)
+        return completed
+    }
+
+    suspend fun selectWorkoutItem(workoutId: String, itemId: String) = db.withTransaction {
+        val workout = dao.workouts().find { it.id == workoutId }
+        val item = dao.items().find { it.id == itemId }
+        val editable = workout?.activeKey == 1 || (workout?.state == "DRAFT" && workout.kind == "PAST")
+        val pendingItem = item?.workoutId == workoutId && item.isPending
+        requireUi(workout != null && editable && pendingItem, R.string.exercise_no_longer_pending)
+        if (workout.currentItemId != itemId) {
+            dao.put(workout.copy(currentItemId = itemId))
+            changed(workoutId)
+        }
+    }
+
     suspend fun reopenItem(id: String) = db.withTransaction {
         val row = item(id)
         dao.put(
@@ -620,12 +682,14 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             dao.sets().any { it.itemId == id && it.completedAt != null } ||
                 row.quickCompletedAt != null
         requireUi(!performed || confirmPerformed, R.string.confirm_delete_work)
-        dao.items().filter {
-            it.alternativeOf == id
-        }.forEach { dao.put(it.copy(alternativeOf = null)) }
-        dao.deleteItem(id)
+        deleteSessionItem(id)
         selectNext(row.workoutId)
         changed(row.workoutId)
+    }
+
+    private suspend fun deleteSessionItem(id: String) {
+        dao.items().filter { it.alternativeOf == id }.forEach { dao.put(it.copy(alternativeOf = null)) }
+        dao.deleteItem(id)
     }
     suspend fun saveItemNote(id: String, note: String? = null, discomfort: Boolean? = null) = db.withTransaction {
         val row = item(id)
@@ -639,39 +703,83 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         expectedNote: String? = null,
         confirmCurrentTiming: Boolean = false
     ) = db.withTransaction {
-        val workout = snapshot().workout(id) ?: throw UiException(R.string.workout_missing)
-        if (workout.row.state == "COMPLETED") return@withTransaction
-        val savedNote = resolveFinishNote(workout.row.note, note, expectedNote)
-        requireUi(workout.hasPerformedWork || savedNote.isNotBlank(), R.string.empty_workout_save)
-        requireUi(!workout.row.timingNeedsReview || timing.acknowledged, R.string.review_resumed_timing)
-        val start = if (timing.clearTimes) null else timing.start ?: workout.row.start
-        val end = workout.row.endOnFinish(timing)
+        val data = snapshot()
+        val initial = data.workout(id) ?: throw UiException(R.string.workout_missing)
+        if (initial.row.state == "COMPLETED") return@withTransaction
+        val savedNote = resolveFinishNote(initial.row.note, note, expectedNote)
+        requireUi(!initial.row.timingNeedsReview || timing.acknowledged, R.string.review_resumed_timing)
+        val start = if (timing.clearTimes) null else timing.start ?: initial.row.start
+        val end = initial.row.endOnFinish(timing)
         validateTiming(start, end, timing.durationSeconds)
-        val date = timing.journalDate ?: workout.row.journalDate
+        val date = timing.journalDate ?: initial.row.journalDate
         LocalDate.parse(date)
-        val duration = completedDuration(timing, start, end, workout.row.timingNeedsReview)
+        val duration = completedDuration(timing, start, end, initial.row.timingNeedsReview && !timing.acknowledged)
+        val durationDrafts = data.drafts.filter { it.kind == "duration" }.associateBy { it.id }
+        val workout = confirmWorkoutEntries(initial, durationDrafts)
+        requireUi(workout.hasPerformedWork || savedNote.isNotBlank() || duration != null, R.string.empty_workout_save)
         dao.put(
             workout.row.copy(
                 state = "COMPLETED", activeKey = null, start = start, end = end, journalDate = date,
                 note = savedNote,
-                startOffset = start?.let {
-                    Instant.parse(it).atZone(ZoneId.of(workout.row.zoneId)).offset.id
-                },
-                endOffset = end?.let {
-                    Instant.parse(it).atZone(ZoneId.of(workout.row.zoneId)).offset.id
-                },
+                startOffset = workout.row.offsetAt(start),
+                endOffset = workout.row.offsetAt(end),
                 durationSeconds = duration,
                 durationSource = completedDurationSource(timing.durationSeconds, duration),
+                timedVisit = !workout.hasPerformedWork && duration != null,
                 timingConfirmed = (timing.acknowledged || confirmCurrentTiming) && start != null && end != null,
                 timingNeedsReview = false
             )
         )
+        finalizeWorkoutItems(workout, durationDrafts.keys)
+        advanceProgram(workout)
+        changed(id)
+    }
+
+    private suspend fun finalizeWorkoutItems(workout: Workout, durationDraftIds: Set<String>) {
         workout.pendingItems.forEach {
             val disposition = if (it.row.disposition == "INCOMPLETE") "SKIPPED" else "INCOMPLETE"
             dao.put(it.row.copy(disposition = disposition))
         }
-        advanceProgram(workout)
-        changed(id)
+        workout.items.forEach {
+            val key = "duration:${it.row.id}"
+            if (key in durationDraftIds) dao.deleteDraft(key)
+        }
+    }
+
+    private suspend fun confirmWorkoutEntries(workout: Workout, durationDrafts: Map<String, EditorDraft>): Workout {
+        val pending = workout.pendingItems.associate { item ->
+            val sets = item.sets.map { confirmEnteredSet(item.row, it) }
+            val minutes = durationDrafts["duration:${item.row.id}"]?.payload.orEmpty()
+            val row = if (minutes.isBlank()) {
+                item.row
+            } else {
+                val seconds = parseWholeMinutesToSeconds(minutes)
+                    ?: throw InvalidWorkoutInput(workout.row.id, item.row.id, null, R.string.positive_whole_minutes)
+                item.row.copy(
+                    durationSeconds = seconds,
+                    quickCompletedAt = if (sets.none { it.completedAt != null }) now() else item.row.quickCompletedAt
+                )
+            }
+            item.row.id to item.copy(row = row, sets = sets)
+        }
+        return workout.copy(items = workout.items.map { pending[it.row.id] ?: it })
+    }
+
+    internal suspend fun finishLiveWorkout(id: String, end: Instant): Boolean = db.withTransaction {
+        val data = snapshot()
+        val workout = data.workout(id) ?: throw UiException(R.string.workout_missing)
+        if (workout.row.state == "COMPLETED") return@withTransaction true
+        requireUi(workout.row.activeKey == 1 && workout.row.kind == "LIVE", R.string.workout_missing)
+        val start = workout.row.start?.let { runCatching { parseWorkoutInstant(it) }.getOrNull() }
+        if (start == null || workout.row.timingNeedsReview || !end.isAfter(start)) return@withTransaction false
+        if (data.drafts.any { it.id == "finish:$id" && it.kind == "finish" }) return@withTransaction false
+        try {
+            finishWorkout(id, WorkoutTiming(end = end.toString()), confirmCurrentTiming = true)
+            true
+        } catch (error: UiException) {
+            if (error.text != R.string.empty_workout_save) throw error
+            false
+        }
     }
 
     private suspend fun advanceProgram(workout: Workout) {
@@ -688,6 +796,10 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         timing.end != null -> timing.end
         kind == "LIVE" && !timingNeedsReview -> now()
         else -> null
+    }
+
+    private fun WorkoutEntity.offsetAt(time: String?): String? = time?.let {
+        Instant.parse(it).atZone(ZoneId.of(zoneId)).offset.id
     }
 
     private fun resolveFinishNote(current: String, note: String?, expectedNote: String?): String {
@@ -765,6 +877,10 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             if (!preferences.shareWorkouts) dao.cancelUpserts()
         }
     }
+    suspend fun discardActiveWorkout(id: String) = db.withTransaction {
+        if (dao.workouts().any { it.id == id && it.activeKey == 1 }) deleteWorkout(id)
+    }
+
     suspend fun deleteWorkout(id: String) = db.withTransaction {
         val state = dao.healthStates().find { it.workoutId == id }
         if (state != null &&
@@ -805,6 +921,139 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         dao.insertWorkout(row)
         row.id
     }
+    internal suspend fun saveRecordedWorkout(id: String, expectedRevision: Long, edit: RecordedWorkoutEdit) = db.withTransaction {
+        val data = snapshot()
+        val before = data.workout(id) ?: throw UiException(R.string.workout_missing)
+        requireUi(before.row.state == "COMPLETED" && before.row.revision == expectedRevision, R.string.timing_changed)
+        require(edit.title.isNotBlank())
+        val date = LocalDate.parse(edit.date)
+        val timing = edit.timing
+        val recordedAt = (if (timing == null) before.row.end ?: before.row.start else timing.end ?: timing.start)
+            ?: date.atStartOfDay(ZoneId.of(before.row.zoneId)).toInstant().toString()
+
+        val workout = if (edit.added.isEmpty() && edit.removed.isEmpty()) {
+            before
+        } else {
+            updateRecordedExercises(data, before, edit, recordedAt)
+            requireNotNull(snapshot().workout(id))
+        }
+        val items = workout.items.associateBy { it.row.id }
+        for ((itemId, changes) in edit.sets.groupBy { it.itemId }) {
+            updateRecordedSets(items.getValue(itemId), changes, recordedAt)
+        }
+        updateRecordedDurations(items, edit.durations, recordedAt)
+        if (timing != null) {
+            correctWorkout(id, expectedRevision, edit.title, edit.date, edit.note, timing)
+        } else {
+            dao.put(workout.row.copy(title = edit.title, journalDate = edit.date, note = edit.note))
+            changed(id)
+        }
+    }
+
+    private suspend fun updateRecordedExercises(data: JournalSnapshot, before: Workout, edit: RecordedWorkoutEdit, recordedAt: String) {
+        require(edit.removed.all { itemId -> before.items.any { it.row.id == itemId } })
+        for (itemId in edit.removed) deleteSessionItem(itemId)
+        if (before.row.currentItemId in edit.removed) dao.put(before.row.copy(currentItemId = null))
+        val nextPosition = (before.items.maxOfOrNull { it.row.position } ?: -1) + 1
+        for ((index, addition) in edit.added.withIndex()) {
+            require(data.items.none { it.id == addition.itemId })
+            val source = resolveRecordedExercise(addition)
+            val item = addition.item(before.row.id, nextPosition + index, source)
+            val hasSets = edit.sets.any { it.itemId == item.id && !it.removed && !it.isBlank }
+            dao.put(item.copy(quickCompletedAt = recordedAt.takeUnless { hasSets }))
+        }
+    }
+
+    private suspend fun updateRecordedSets(exercise: WorkoutItem, changes: List<RecordedSetEdit>, recordedAt: String) {
+        val itemId = exercise.row.id
+        var position = (exercise.sets.maxOfOrNull { it.position } ?: -1) + 1
+        for (change in changes) {
+            val original = exercise.sets.find { it.id == change.id }
+            require(change.added || original != null)
+            when {
+                change.removed -> original?.let { dao.deleteSet(it.id) }
+
+                change.undone && original != null -> dao.put(
+                    original.copy(
+                        load = null, reps = null, completedAt = null, rir = null, perSide = null,
+                        rawLoad = "", rawReps = "", loadEntered = false, repsEntered = false
+                    )
+                )
+
+                change.added && change.isBlank -> Unit
+
+                else -> {
+                    val values = validatedSetValues(change.load, change.reps)
+                    val rir = parseReportedRir(change.rir)
+                    val row = original ?: SessionSet(itemId = itemId, position = position++)
+                    dao.put(
+                        row.copy(
+                            rawLoad = change.load, rawReps = change.reps, load = values.first, reps = values.second,
+                            completedAt = row.completedAt ?: recordedAt, rir = rir,
+                            perSide =
+                                row.perSide ?: row.plannedReps?.perSide?.takeIf { it },
+                            loadEntered = false, repsEntered = false
+                        )
+                    )
+                }
+            }
+        }
+        updateRecordedDisposition(exercise)
+    }
+
+    private fun parseReportedRir(rir: String): Int? = if (rir.isBlank()) {
+        null
+    } else {
+        rir.toIntOrNull()?.takeIf { it in 0..20 } ?: throw UiException(R.string.reported_rir_range)
+    }
+
+    private suspend fun updateRecordedDisposition(exercise: WorkoutItem) {
+        val loggedSets = dao.sets().any { it.itemId == exercise.row.id && it.completedAt != null }
+        val row = exercise.row
+        val hasOtherResults = row.quickCompletedAt != null || row.durationSeconds != null
+        if (loggedSets && row.disposition != "DONE") dao.put(row.copy(disposition = "DONE"))
+        if (!loggedSets && exercise.completedSets.isNotEmpty() && !hasOtherResults) {
+            dao.put(row.copy(disposition = "INCOMPLETE"))
+        }
+    }
+
+    private suspend fun updateRecordedDurations(items: Map<String, WorkoutItem>, durations: Map<String, String>, recordedAt: String) {
+        for ((itemId, minutes) in durations) {
+            val row = item(items.getValue(itemId).row.id)
+            val seconds = if (minutes.isBlank()) {
+                null
+            } else {
+                parseWholeMinutesToSeconds(minutes)
+                    ?: throw UiException(R.string.positive_whole_minutes)
+            }
+            dao.put(
+                row.copy(
+                    durationSeconds = seconds,
+                    disposition = if (seconds == null) row.disposition else "DONE",
+                    quickCompletedAt = row.quickCompletedAt ?: recordedAt.takeIf { seconds != null }
+                )
+            )
+        }
+    }
+
+    private suspend fun resolveRecordedExercise(addition: RecordedExerciseAddition): Exercise {
+        val exercises = dao.exercises()
+        val catalogId = addition.catalogId
+        if (catalogId == null) {
+            return exercises.firstOrNull { it.id == addition.exercise.id && !it.archived }
+                ?: throw UiException(R.string.choose_exercise_again)
+        }
+        val linked = dao.programLinks().find { it.catalogExerciseId == catalogId }?.exerciseId
+        val source = exercises.firstOrNull { it.id == linked && !it.archived }
+            ?: exercises.firstOrNull { it.name.equals(addition.exercise.name, ignoreCase = true) && !it.archived }
+            ?: addition.exercise.also { exercise ->
+                require(exercises.none { it.id == exercise.id })
+                dao.put(exercise)
+            }
+        dao.put(ProgramExerciseLink(catalogId, source.id))
+        return source
+    }
+
     suspend fun correctWorkout(id: String, expectedRevision: Long, title: String, date: String, note: String, timing: WorkoutTiming) =
         db.withTransaction {
             val row = dao.workouts().first { it.id == id }
@@ -820,12 +1069,8 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                     start = timing.start,
                     end = timing.end,
                     durationSeconds = timing.durationSeconds,
-                    startOffset = timing.start?.let {
-                        Instant.parse(it).atZone(ZoneId.of(row.zoneId)).offset.id
-                    },
-                    endOffset = timing.end?.let {
-                        Instant.parse(it).atZone(ZoneId.of(row.zoneId)).offset.id
-                    },
+                    startOffset = row.offsetAt(timing.start),
+                    endOffset = row.offsetAt(timing.end),
                     durationSource = when {
                         timing.durationSeconds == null -> "UNKNOWN"
                         timing.durationSeconds == row.durationSeconds -> row.durationSource

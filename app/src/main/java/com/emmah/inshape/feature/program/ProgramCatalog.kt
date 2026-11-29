@@ -62,7 +62,15 @@ data class TrainingProgram(
 
 @Serializable data class ProgramPhase(val weeks: List<Int>, val sets: String, val effort: String, val goal: String)
 
-@Serializable data class ProgramDay(val id: String, val name: String, val miniExerciseIds: List<String>, val exercises: List<ProgramSlot>)
+@Serializable
+data class ProgramDay(
+    val id: String,
+    val name: String,
+    val miniExerciseIds: List<String>,
+    val exercises: List<ProgramSlot>,
+    val mode: ProgramVisitMode = ProgramVisitMode.STANDARD,
+    val shortSets: Int = 1
+)
 
 @Serializable
 data class ProgramSlot(
@@ -75,7 +83,10 @@ data class ProgramSlot(
     val optional: Boolean,
     val primary: Boolean,
     val alternatives: List<ProgramAlternative>,
-    val instruction: String
+    val instruction: String,
+    val preparedLoad: String? = null,
+    val preparedReps: Int? = null,
+    val preferredExerciseId: String? = null
 ) {
     internal fun matchesExerciseName(savedName: String): Boolean {
         val formerName = when (exerciseId) {

@@ -2,30 +2,16 @@ package com.emmah.inshape.feature.program
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,24 +23,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
+import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.ProgramEnrollment
 import com.emmah.inshape.data.ProgramExerciseLink
+import com.emmah.inshape.data.validatedSetValues
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.feature.library.locationLabel
-import com.emmah.inshape.ui.components.AppMenu
-import com.emmah.inshape.ui.components.HeaderIconButton
+import com.emmah.inshape.ui.UiException
+import com.emmah.inshape.ui.components.DisclosureRow
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
-import com.emmah.inshape.ui.components.MenuAction
+import com.emmah.inshape.ui.components.NumberField
 import com.emmah.inshape.ui.components.OutlineButton
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
 import com.emmah.inshape.ui.components.PushedHeader
-import com.emmah.inshape.ui.components.SegmentedControl
+import com.emmah.inshape.ui.components.ResponsiveRow
+import com.emmah.inshape.ui.components.ScrollableEditorSheet
+import com.emmah.inshape.ui.components.SelectField
+import com.emmah.inshape.ui.components.TextAction
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeTheme
 import kotlinx.coroutines.launch
@@ -71,44 +64,87 @@ internal fun ProgramSetupScreen(
     onBack: () -> Unit,
     onDone: () -> Unit,
     onEdit: (String) -> Unit,
-    onStart: (ProgramVisit) -> Unit
+    onGuide: (String, String) -> Unit = { _, _ -> }
 ) {
     val catalog = vm.container.programs
     val enrollment = state.programEnrollment?.takeIf { it.programId == program.id && it.catalogVersion == catalog.schemaVersion }
     val dayKey = program.sequence.getOrNull(if (enrolling) 0 else enrollment?.nextDayIndex ?: 0)
     val day = program.sessions.find { it.id == dayKey }
     val header: @Composable () -> Unit = {
-        ProgramSetupHeader(program, enrollment, enrolling, day != null, vm, onBack)
+        PushedHeader(onBack, title = stringResource(if (enrolling) R.string.choose_equipment else R.string.program_workout))
     }
     if (day == null || (!enrolling && enrollment == null)) {
         Page(topBar = header) { Text(stringResource(R.string.program_day_unavailable)) }
         return
     }
-    var mode by rememberSaveable(day.id) { mutableStateOf(ProgramVisitMode.STANDARD) }
-    var shortSets by rememberSaveable(day.id) { mutableIntStateOf(1) }
-    val slots = day.slotsFor(mode)
+    var mode by rememberSaveable(program.id, day.id) { mutableStateOf(day.mode) }
+    var shortSets by rememberSaveable(program.id, day.id) { mutableIntStateOf(day.shortSets) }
+    val slots = if (enrolling) day.exercises else day.slotsFor(mode)
     val savedDay = state.programDayOverrides.find {
         it.catalogVersion == catalog.schemaVersion && it.programId == program.id && it.dayId == day.id
     }
     val eligible = state.exercises.filterNot(Exercise::archived)
-    val defaults = day.defaultEquipment(eligible, state.programLinks, savedDay != null, vm.container.context)
+    val defaults = day.exercises.associate { slot ->
+        val existing = slot.defaultExerciseId(eligible, state.programLinks, vm.container.context)
+        val choice = existing ?: CREATE_EXERCISE.takeIf { slot.localExerciseId == null }
+        slot.exerciseId to choice
+    }
     var encoded by rememberSaveable(program.id, day.id, enrolling) { mutableStateOf("{}") }
-    val choices = defaults + Json.decodeFromString<Map<String, String>>(encoded)
-    val chosen = slots.associate { it.exerciseId to choices[it.exerciseId]?.takeIf { id -> id != CREATE_EXERCISE } }
+    val chosenChanges = remember(encoded) { Json.decodeFromString<Map<String, String>>(encoded) }
+    val choices = defaults + chosenChanges
+    val chosen = day.exercises.filter { it in slots || it.exerciseId in chosenChanges }
+        .associate { it.exerciseId to choices[it.exerciseId]?.takeUnless { id -> id == CREATE_EXERCISE } }
+    var loads by rememberSaveable(program.id, day.id) { mutableStateOf(mapOf<String, String>()) }
+    var reps by rememberSaveable(program.id, day.id) { mutableStateOf(mapOf<String, String>()) }
     val firstMissing = slots.firstOrNull { slot ->
         val id = choices[slot.exerciseId]
         id != CREATE_EXERCISE && eligible.none { it.id == id }
     }
     val rows = remember(day) { day.exercises.associate { it.exerciseId to BringIntoViewRequester() } }
-    var openSlot by rememberSaveable(program.id, day.id, enrolling) { mutableStateOf<String?>(null) }
+    var expandedSlot by rememberSaveable(program.id, day.id) { mutableStateOf<String?>(null) }
+    var equipmentSlot by rememberSaveable(program.id, day.id, enrolling) { mutableStateOf<String?>(null) }
+    var invalidSlot by rememberSaveable(program.id, day.id) { mutableStateOf<String?>(null) }
+    var errorMessage by rememberSaveable(program.id, day.id) { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
+    val errorField = remember { BringIntoViewRequester() }
+    LaunchedEffect(invalidSlot, errorMessage, expandedSlot) {
+        if (errorMessage != null && expandedSlot == invalidSlot) errorField.bringIntoView()
+    }
+    fun clearError(slotId: String) {
+        if (invalidSlot == slotId) {
+            errorMessage = null
+        }
+    }
+    fun savePreparation() {
+        val selected = checkNotNull(enrollment)
+        val preparedSlots = day.exercises.map { slot ->
+            val load = loads[slot.exerciseId] ?: slot.preparedLoad.orEmpty()
+            val count = reps[slot.exerciseId] ?: slot.preparedReps?.toString().orEmpty()
+            val values = try {
+                if (load.isBlank() && count.isBlank()) null to null else validatedSetValues(load, count)
+            } catch (error: UiException) {
+                expandedSlot = slot.exerciseId
+                invalidSlot = slot.exerciseId
+                errorMessage = error.text
+                return
+            }
+            slot.copy(preparedLoad = values.first, preparedReps = values.second)
+        }
+        val prepared = day.copy(exercises = preparedSlots)
+        val visit = ProgramVisit(selected, prepared, mode, shortSets, chosen, program.sequence, savedDay)
+        vm.submit("prepare:${selected.id}:${day.id}") {
+            saveProgramPreparation(catalog, visit)
+            onDone()
+            null
+        }
+    }
     Page(Modifier.imePadding(), topBar = header, bottomBar = {
         if (enrolling) {
             PrimaryButton(stringResource(R.string.use_program), modifier = Modifier.fillMaxWidth(), onClick = {
                 if (firstMissing != null) {
                     scope.launch {
                         rows.getValue(firstMissing.exerciseId).bringIntoView()
-                        if (firstMissing.localExerciseId == null) openSlot = firstMissing.exerciseId else onEdit(day.id)
+                        if (firstMissing.localExerciseId == null) equipmentSlot = firstMissing.exerciseId else onEdit(day.id)
                     }
                 } else {
                     vm.write {
@@ -123,230 +159,248 @@ internal fun ProgramSetupScreen(
                     }
                 }
             })
-        } else if (enrollment != null) {
+        } else {
             PrimaryButton(
-                stringResource(
-                    R.string.start_workout
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                enabled = firstMissing == null,
-                onClick = {
-                    onStart(ProgramVisit(enrollment, day, mode, shortSets, chosen, program.sequence, expectedOverride = savedDay))
-                }
+                stringResource(R.string.save_preparation),
+                ::savePreparation,
+                Modifier.fillMaxWidth(),
+                enabled = firstMissing == null
             )
         }
     }) {
         Text(stringResource(R.string.program_day_title, day.id, day.name), style = MaterialTheme.typography.titleMedium)
         OutlineButton(stringResource(R.string.edit_program_days), { onEdit(day.id) }, Modifier.fillMaxWidth())
         if (!enrolling && enrollment != null) {
-            ProgramWeek(enrollment, program)
-            SegmentedControl(ProgramVisitMode.entries.map { stringResource(it.label()) }, mode.ordinal, {
-                mode =
-                    ProgramVisitMode.entries[it]
-            })
-            if (mode == ProgramVisitMode.SHORT) {
-                OutlineButton(
-                    pluralStringResource(
-                        R.plurals.short_sets_per_exercise,
-                        shortSets,
-                        shortSets
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        shortSets =
-                            3 - shortSets
-                    }
-                )
+            Text(stringResource(R.string.prepare_optional))
+            ProgramWeek(enrollment, program) { week ->
+                vm.write { setProgramWeek(enrollment.id, week, program.durationWeeks) }
+            }
+            ProgramMode(mode, shortSets) { newMode, newShortSets ->
+                mode = newMode
+                shortSets = newShortSets
             }
         }
         ListCard {
-            slots.forEach { slot ->
+            day.exercises.filter { it in slots || it.exerciseId == invalidSlot }.forEach { slot ->
                 item {
-                    if (slot.localExerciseId != null) {
+                    val id = slot.exerciseId
+                    val context = LocalContext.current
+                    val name = slot.name.exerciseDisplayName(context)
+                    val equipment = eligible.find { it.id == choices[id] }
+                    val default = remember(slot, eligible) { slot.defaultTemplate(eligible) }
+                    val choice = when {
+                        choices[id] == CREATE_EXERCISE || (default != null && equipment?.id == default.id) ->
+                            stringResource(R.string.program_default_equipment)
+
+                        equipment != null -> equipment.nickname.ifBlank {
+                            equipment.equipmentName.exerciseDisplayName(context).ifBlank { equipment.name.exerciseDisplayName(context) }
+                        }
+
+                        else -> stringResource(R.string.program_archived_movement)
+                    }
+                    if (enrolling) {
                         ListRow(
-                            slot.name.exerciseDisplayName(LocalContext.current),
-                            Modifier.bringIntoViewRequester(rows.getValue(slot.exerciseId)),
-                            subtitle = if (choices[slot.exerciseId] == null) stringResource(R.string.program_archived_movement) else null,
-                            showChevron = false
+                            name,
+                            Modifier.bringIntoViewRequester(rows.getValue(id)),
+                            subtitle = choice,
+                            onClick = if (slot.localExerciseId == null) ({ equipmentSlot = id }) else null
                         )
                     } else {
-                        ProgramEquipmentChoice(
-                            slot,
-                            eligible,
-                            choices[slot.exerciseId],
-                            openSlot == slot.exerciseId,
-                            onOpen = { openSlot = slot.exerciseId },
-                            onClose = { openSlot = null },
-                            onChoose = { id ->
-                                val updated = Json.decodeFromString<Map<String, String>>(encoded) + (slot.exerciseId to id)
-                                encoded = Json.encodeToString(updated)
+                        val basis = MeasurementBasis.fromKey(equipment?.basis ?: slot.defaultBasis)
+                        val load = loads[id] ?: slot.preparedLoad.orEmpty()
+                        val count = reps[id] ?: slot.preparedReps?.toString().orEmpty()
+                        val shownSets = when (mode) {
+                            ProgramVisitMode.SHORT -> shortSets
+                            ProgramVisitMode.LIGHT -> (slot.sets - 1).coerceAtLeast(1)
+                            ProgramVisitMode.STANDARD -> slot.sets
+                        }
+                        PreparationMovement(
+                            name, slot.copy(sets = shownSets), choice, basis, load, count, expandedSlot == id,
+                            if (invalidSlot == id) errorMessage else null, errorField,
+                            onExpand = { expandedSlot = id.takeUnless { expandedSlot == id } },
+                            onLoad = {
+                                clearError(id)
+                                loads = loads + (id to it)
                             },
-                            modifier = Modifier.bringIntoViewRequester(rows.getValue(slot.exerciseId))
+                            onReps = {
+                                clearError(id)
+                                reps = reps + (id to it)
+                            },
+                            onGuide = { onGuide(day.id, id) },
+                            onEquipment = if (slot.localExerciseId == null) ({ equipmentSlot = id }) else null
                         )
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ProgramSetupHeader(
-    program: TrainingProgram,
-    enrollment: ProgramEnrollment?,
-    enrolling: Boolean,
-    hasDay: Boolean,
-    vm: JournalViewModel,
-    onBack: () -> Unit
-) {
-    if (enrolling || enrollment == null || !hasDay) {
-        PushedHeader(onBack, title = stringResource(if (enrolling) R.string.choose_equipment else R.string.program_workout))
-    } else {
-        var menu by remember { mutableStateOf(false) }
-        val nextWeek = if (enrollment.phaseWeek < program.durationWeeks) enrollment.phaseWeek + 1 else 1
-        PushedHeader(onBack, title = stringResource(R.string.program_workout)) {
-            Box {
-                HeaderIconButton(Icons.Outlined.MoreVert, stringResource(R.string.workout_options), { menu = true })
-                AppMenu(menu, { menu = false }, inHeader = true) {
-                    MenuAction(
-                        if (nextWeek == 1) {
-                            stringResource(R.string.repeat_week_one)
-                        } else {
-                            stringResource(R.string.advance_to_week, nextWeek)
-                        },
-                        Icons.Outlined.Event,
-                        {
-                            menu = false
-                            vm.write { setProgramWeek(enrollment.id, nextWeek) }
-                        }
-                    )
-                }
+    day.exercises.find { it.exerciseId == equipmentSlot }?.let { slot ->
+        val key = slot.exerciseId
+        ProgramEquipmentPicker(slot, eligible, { equipmentSlot = null }) { selected ->
+            if (selected != choices[key]) {
+                clearError(key)
+                loads = loads + (key to "")
+                encoded = Json.encodeToString(chosenChanges + (key to selected))
             }
         }
     }
 }
 
-private fun ProgramDay.defaultEquipment(
-    eligible: List<Exercise>,
-    links: List<ProgramExerciseLink>,
-    createMissing: Boolean,
-    context: Context
-): Map<String, String> =
-    exercises.mapNotNull { slot ->
-        val personalId = slot.localExerciseId
-        if (personalId != null) {
-            return@mapNotNull eligible.find { it.id == personalId }?.let { slot.exerciseId to it.id }
-        }
-        val slotLinks = links.filter { it.catalogExerciseId == slot.exerciseId }
-        val candidates = eligible.filter { exercise ->
-            slotLinks.any { it.exerciseId == exercise.id } ||
-                slot.matchesExerciseName(exercise.name.exerciseDisplayName(context))
-        }
-        val choice = candidates.singleOrNull()?.id ?: CREATE_EXERCISE.takeIf {
-            createMissing && candidates.isEmpty()
-        }
-        choice?.let { slot.exerciseId to it }
-    }.toMap()
+internal fun ProgramSlot.defaultExerciseId(eligible: List<Exercise>, links: List<ProgramExerciseLink>, context: Context): String? {
+    val localId = localExerciseId
+    if (localId != null) return eligible.find { it.id == localId }?.id
+    val preferred = preferredExerciseId?.let { id -> eligible.find { it.id == id }?.id }
+    val linkedIds = links.filter { it.catalogExerciseId == exerciseId }.map { it.exerciseId }
+    return preferred ?: eligible.filter { it.id in linkedIds }.minByOrNull { it.id }?.id
+        ?: eligible.filter {
+            val candidate = it.name.exerciseDisplayName(context)
+            matchesExerciseName(candidate) || name.exerciseDisplayName(context).equals(candidate, ignoreCase = true)
+        }.minByOrNull { it.id }?.id
+}
 
 @Composable
-private fun ColumnScope.ProgramWeek(enrollment: ProgramEnrollment, program: TrainingProgram) {
-    Text(
+private fun ProgramWeek(enrollment: ProgramEnrollment, program: TrainingProgram, onSelect: (Int) -> Unit) {
+    val weeks = (1..program.durationWeeks).map { stringResource(R.string.program_week, it, program.durationWeeks) }
+    SelectField(
+        stringResource(R.string.change_program_week),
         stringResource(R.string.program_week, enrollment.phaseWeek, program.durationWeeks),
-        style = MaterialTheme.typography.bodyMedium,
-        color = InShapeTheme.colors.textSecondary
+        weeks,
+        { onSelect(weeks.indexOf(it) + 1) },
+        inline = true
     )
     program.phases.firstOrNull { enrollment.phaseWeek in it.weeks.first()..it.weeks.last() }?.let {
         Text(stringResource(R.string.program_phase_sets_and_effort, it.sets, it.effort))
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProgramEquipmentChoice(
-    slot: ProgramSlot,
-    eligible: List<Exercise>,
-    selected: String?,
-    expanded: Boolean,
-    onOpen: () -> Unit,
-    onClose: () -> Unit,
-    onChoose: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val exercise = eligible.find { it.id == selected }
-    val choice = when {
-        selected == CREATE_EXERCISE -> stringResource(R.string.create_from_template)
-
-        exercise != null -> exercise.nickname.trim().takeIf(String::isNotEmpty)
-            ?: exercise.equipmentName.exerciseDisplayName(context).trim()
-                .takeUnless { it.isEmpty() || slot.matchesExerciseName(it) }
-            ?: exercise.settings.firstOrNull { it.value.isNotBlank() }
-                ?.let { "${it.label.trim()} ${it.value.trim()}".trim() }
-
-        else -> stringResource(R.string.program_choose)
+private fun ProgramMode(mode: ProgramVisitMode, shortSets: Int, onSelect: (ProgramVisitMode, Int) -> Unit) {
+    val modes = listOf(
+        ProgramVisitMode.STANDARD to shortSets,
+        ProgramVisitMode.SHORT to 1,
+        ProgramVisitMode.SHORT to 2,
+        ProgramVisitMode.LIGHT to shortSets
+    )
+    val labels = modes.map { (value, count) ->
+        val label = stringResource(value.label())
+        if (value == ProgramVisitMode.SHORT) {
+            stringResource(
+                R.string.short_workout_mode_with_sets,
+                label,
+                pluralStringResource(R.plurals.short_sets_per_exercise, count, count)
+            )
+        } else {
+            label
+        }
     }
-    ListRow(
-        slot.name,
-        modifier,
-        trailing = if (choice == null) {
-            (
-                {
-                    Icon(
-                        Icons.Rounded.Check,
-                        stringResource(R.string.program_equipment_selected),
-                        tint = InShapeTheme.colors.textSecondary
+    SelectField(stringResource(R.string.program_workout_mode), labels[modes.indexOf(mode to shortSets)], labels, { selected ->
+        val (newMode, count) = modes[labels.indexOf(selected)]
+        onSelect(newMode, count)
+    })
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun PreparationMovement(
+    name: String,
+    slot: ProgramSlot,
+    equipment: String,
+    basis: MeasurementBasis,
+    load: String,
+    reps: String,
+    expanded: Boolean,
+    error: Int?,
+    errorField: BringIntoViewRequester,
+    onExpand: () -> Unit,
+    onLoad: (String) -> Unit,
+    onReps: (String) -> Unit,
+    onGuide: () -> Unit,
+    onEquipment: (() -> Unit)?
+) {
+    Column {
+        DisclosureRow(name, expanded, onExpand)
+        val context = LocalContext.current
+        val target = if (load.isBlank() && reps.isBlank()) {
+            slotPrescription(slot)
+        } else {
+            listOfNotNull(
+                load.takeUnless(String::isBlank)?.let { basis.formatValue(context, it) },
+                reps.takeUnless(String::isBlank)?.let { stringResource(R.string.rep_value, it) }
+            ).joinToString(", ")
+        }
+        Text(target, color = InShapeTheme.colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        Text(equipment, Modifier.padding(bottom = Dimens.innerSmall), style = MaterialTheme.typography.bodyMedium)
+        if (expanded) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
+                if (basis != MeasurementBasis.Bodyweight) {
+                    NumberField(
+                        load,
+                        onLoad,
+                        stringResource(R.string.prepared_load, stringResource(basis.columnLabel)),
+                        Modifier.fillMaxWidth().then(
+                            if (error == R.string.invalid_load) Modifier.bringIntoViewRequester(errorField) else Modifier
+                        ),
+                        decimal = true
                     )
                 }
+                NumberField(
+                    reps,
+                    onReps,
+                    stringResource(R.string.prepared_reps, slot.target.range),
+                    Modifier.fillMaxWidth().then(
+                        if (error == R.string.invalid_reps) Modifier.bringIntoViewRequester(errorField) else Modifier
+                    )
                 )
-        } else {
-            null
-        },
-        trailingValue = choice?.let { value ->
-            {
-                Text(
-                    value,
-                    Modifier.widthIn(max = Dimens.artworkTextMinWidth),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InShapeTheme.colors.textSecondary
-                )
-            }
-        },
-        onClick = onOpen,
-        showChevron = false
-    )
-    if (expanded) {
-        ModalBottomSheet(
-            onDismissRequest = onClose,
-            containerColor = InShapeTheme.colors.background,
-            sheetState = rememberBottomSheetState(
-                initialValue = SheetValue.Hidden,
-                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-            )
-        ) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(Dimens.screenPadding),
-                verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)
-            ) {
-                Text(slot.name, style = MaterialTheme.typography.titleLarge)
-                ListCard {
-                    item {
-                        ListRow(stringResource(R.string.create_from_template), onClick = {
-                            onChoose(CREATE_EXERCISE)
-                            onClose()
-                        })
-                    }
-                    eligible.sortedBy { it.name.lowercase() }.forEach { existing ->
-                        item {
-                            ListRow(existing.name.exerciseDisplayName(context), subtitle = existing.identity(context), onClick = {
-                                onChoose(existing.id)
-                                onClose()
-                            })
-                        }
+                if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+                ResponsiveRow {
+                    val guideLabel = stringResource(R.string.view_named_movement_guide, name)
+                    TextAction(
+                        stringResource(R.string.view_movement_guide),
+                        onGuide,
+                        Modifier.semantics { contentDescription = guideLabel }
+                    )
+                    if (onEquipment != null) {
+                        val equipmentLabel = stringResource(R.string.change_named_program_equipment, name)
+                        TextAction(
+                            stringResource(R.string.change_program_equipment),
+                            onEquipment,
+                            Modifier.semantics { contentDescription = equipmentLabel }
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ProgramEquipmentPicker(slot: ProgramSlot, eligible: List<Exercise>, onClose: () -> Unit, onChoose: (String) -> Unit) {
+    val context = LocalContext.current
+    val default = remember(slot, eligible) { slot.defaultTemplate(eligible) }
+    ScrollableEditorSheet(stringResource(R.string.change_named_program_equipment, slot.name.exerciseDisplayName(context)), onClose) {
+        ListCard {
+            item {
+                ListRow(stringResource(R.string.use_program_default_equipment), onClick = {
+                    onChoose(default?.id ?: CREATE_EXERCISE)
+                    onClose()
+                })
+            }
+            eligible.filterNot { it.id == default?.id }.sortedBy { it.name.lowercase() }.forEach { existing ->
+                item {
+                    ListRow(existing.name.exerciseDisplayName(context), subtitle = existing.identity(context), onClick = {
+                        onChoose(existing.id)
+                        onClose()
+                    })
+                }
+            }
+        }
+    }
+}
+
+private fun ProgramSlot.defaultTemplate(eligible: List<Exercise>): Exercise? {
+    if (localExerciseId != null) return null
+    val template = newProgramExercise(this)
+    return eligible.find { it == template.copy(id = it.id, equipmentId = it.equipmentId, favorite = it.favorite) }
 }
 
 private fun Exercise.identity(context: Context): String = listOf(

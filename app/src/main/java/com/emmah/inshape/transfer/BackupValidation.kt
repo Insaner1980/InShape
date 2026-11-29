@@ -56,7 +56,6 @@ private fun validatePrograms(data: JournalSnapshot) {
     val days = data.programDayOverrides.map { Triple(it.catalogVersion, it.programId, it.dayId) }
     require(days.distinct().size == days.size)
     data.programDayOverrides.forEach { it.validate(exercises) }
-    validateAssistantMemories(data, exercises)
     data.workouts.mapNotNull { it.program }.forEach { program ->
         uuid(program.enrollmentId)
         require(program.programId.matches(catalogKey) && program.catalogVersion > 0 && program.day.isNotBlank())
@@ -70,18 +69,6 @@ private fun validatePrograms(data: JournalSnapshot) {
     data.sets.forEach { set ->
         require(set.rir == null || (set.completedAt != null && set.rir in 0..20))
         require(set.perSide == null || set.completedAt != null)
-    }
-}
-
-private fun validateAssistantMemories(data: JournalSnapshot, exercises: Set<String>) {
-    ids(data.assistantMemories.map { it.id })
-    data.assistantMemories.forEach { memory ->
-        require(
-            memory.kind in setOf("preference", "reminder", "future") && memory.text.length in 1..1000 && memory.revision > 0 &&
-                if (memory.kind == "preference") memory.exerciseId == null else memory.exerciseId in exercises
-        )
-        memory.creationWorkoutId?.let(::uuid)
-        optionalInstant(memory.acknowledgedAt)
     }
 }
 
@@ -171,6 +158,7 @@ private fun validateWorkouts(data: JournalSnapshot, itemWorkouts: Map<String, St
                 workout.activeKey in listOf(null, 1)
         )
         require(!workout.timingConfirmed || (workout.start != null && workout.end != null))
+        require(!workout.timedVisit || workout.state == "COMPLETED")
         require(workout.revision > 0)
         require(workout.currentItemId == null || itemWorkouts[workout.currentItemId] == workout.id)
         require(workout.durationSource in setOf("UNKNOWN", "MANUAL", "INTERVAL"))
@@ -219,8 +207,7 @@ private fun validateCheckIns(data: JournalSnapshot, workouts: Set<String>) {
     require(data.checkIns.map { it.workoutId to it.phase }.distinct().size == data.checkIns.size)
     data.checkIns.forEach { check ->
         require(check.workoutId in workouts && check.phase in setOf("BEFORE", "AFTER", "NEXT_DAY"))
-        Instant.parse(check.observedAt)
-        ZoneId.of(check.zoneId)
+        parseWorkoutInstant(check.observedAt).atZone(ZoneId.of(check.zoneId))
         require(check.energy == null || check.energy in setOf("LOW", "OK", "GOOD"))
         require(check.effort == null || (check.phase == "AFTER" && check.effort in 0..10))
     }

@@ -47,7 +47,11 @@ class MusicStore(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val resolver = context.contentResolver
-    private val database = Room.databaseBuilder(context, MusicDatabase::class.java, name).addMigrations(musicMigration1To2).build()
+    private val database = Room.databaseBuilder(
+        context,
+        MusicDatabase::class.java,
+        name
+    ).addMigrations(musicMigration1To2, musicMigration2To3).build()
     private val dao = database.music()
     private val playlists = database.playlists()
     private val accessCheck = MutableStateFlow(0)
@@ -309,66 +313,6 @@ class MusicStore(
     }
 
     suspend fun delete(id: String) = playlists.deletePlaylist(id)
-
-    internal suspend fun setEnergy(id: String, energy: String?) {
-        require(energy == null || energy in playlistEnergyLabels)
-        dao.setEnergy(id, energy)
-    }
-
-    internal suspend fun heardInWorkout(workoutId: String): Set<String>? = database.withTransaction {
-        val events = dao.listening(workoutId)
-        if (events.isEmpty()) return@withTransaction null
-        val duration = dao.tracks().associate { it.id to it.durationMs }
-        events.groupBy { it.trackId }.filter { (track, intervals) ->
-            val threshold = minOf(duration[track]?.takeIf { it > 0 } ?: 10_000L, 10_000L)
-            intervals.sumOf { it.playedMs } >= threshold
-        }.keys
-    }
-
-    internal fun recordListening(event: ListeningEvent) {
-        if (event.playedMs <= 0) return
-        scope.launch {
-            try {
-                database.withTransaction {
-                    if ((dao.listeningEvent(event.id)?.playedMs ?: 0L) < event.playedMs) dao.saveListening(event)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Playback remains independent of listening history.
-            }
-        }
-    }
-
-    internal suspend fun confirmPlaylist(
-        commandId: String,
-        tree: String?,
-        previous: SavedPlaylist?,
-        name: String,
-        tracks: List<MusicTrack>
-    ): String = database.withTransaction {
-        val payload = listOf(tree, previous?.id, previous?.name, name, tracks.joinToString { it.id }).joinToString("|")
-        val digest = com.emmah.inshape.feature.assistant.fingerprint(payload)
-        playlists.receipt(commandId)?.let {
-            require(it.digest == digest) { "This playlist was already saved from a different review." }
-            return@withTransaction it.playlistId
-        }
-        require(name.isNotBlank() && tracks.isNotEmpty() && tracks.map { it.id }.distinct().size == tracks.size)
-        val current = readCatalog()
-        require(current.source?.tree == tree && tree != null && current.songs.containsAll(tracks) && tracks.all { it.available }) {
-            "The music folder or selected tracks changed. Review again."
-        }
-        val id = if (previous == null) {
-            create(name, tracks.map { it.id })
-        } else {
-            require(current.playlists.find { it.id == previous.id } == previous) { "The playlist changed. Review again." }
-            rename(previous.id, name)
-            saveOrder(previous.id, tracks.map { it.id })
-            previous.id
-        }
-        playlists.saveReceipt(PlaylistReceipt(commandId, digest, id))
-        id
-    }
 
     fun close() = database.close()
 

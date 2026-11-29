@@ -205,10 +205,10 @@ private fun WidgetWeekMarks(state: WidgetState) {
                 current -> R.drawable.widget_mark_today
                 else -> R.drawable.widget_mark_pending
             }
-            val tint = if (done || current) {
-                ColorProvider(LightColors.ink, DarkColors.ink)
-            } else {
-                ColorProvider(LightColors.markRing, DarkColors.markRing)
+            val tint = when {
+                done -> ColorProvider(LightColors.ink, DarkColors.ink)
+                current -> ColorProvider(LightColors.currentSet, DarkColors.currentSet)
+                else -> ColorProvider(LightColors.markRing, DarkColors.markRing)
             }
             Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
                 Image(

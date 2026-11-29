@@ -145,8 +145,11 @@ class ExportTest {
     @Test fun pdfIncludesRecordedSetsTimeAndRequestedCheckIns() {
         val base = fixture()
         val workout = base.workouts.first().copy(
-            start = time, end = "2026-11-13T10:45:00Z", zoneId = ZoneId.systemDefault().id,
-            durationSeconds = 2700, timingConfirmed = true
+            start = time,
+            end = "2026-11-13T10:45:00Z",
+            zoneId = ZoneId.systemDefault().id,
+            durationSeconds = 2700,
+            timingConfirmed = true
         )
         val check = base.checkIns.single().copy(energy = "GOOD", effort = 4, feelings = "Vasen polvi tuntui vakaalta")
         val items = base.items.map {
@@ -166,14 +169,18 @@ class ExportTest {
         assertTrue(content.headings.any { workout.title in it })
         assertTrue(content.headings.containsAll(listOf(ui(R.string.before_workout), ui(R.string.after_workout), ui(R.string.next_day))))
         assertTrue(content.text.any { ui(R.string.export_no_load) in it && ui(R.string.export_no_reps) in it })
-        assertTrue(content.text.containsAll(listOf(
-            ui(R.string.export_skipped_exercise),
-            ui(R.string.export_partial_exercise),
-            ui(R.string.discomfort_noted),
-            ui(R.string.export_feelings, check.feelings),
-            ui(R.string.export_check_in_note, check.note),
-            "Body note"
-        )))
+        assertTrue(
+            content.text.containsAll(
+                listOf(
+                    ui(R.string.export_skipped_exercise),
+                    ui(R.string.export_partial_exercise),
+                    ui(R.string.discomfort_noted),
+                    ui(R.string.export_feelings, check.feelings),
+                    ui(R.string.export_check_in_note, check.note),
+                    "Body note"
+                )
+            )
+        )
     }
 
     @Test fun pdfOmitsNotesAndCheckInsWhenTheyAreDeselected() {

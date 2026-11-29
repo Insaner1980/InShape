@@ -25,7 +25,7 @@ object Dimens {
     val headerPlaybackBarStride = 3.dp
     val headerPlaybackBarBaseline = 17.dp
     val nowPlayingCover = 240.dp
-    val workoutArtworkTextWidth = 204.dp
+    val workoutHeaderTitleMin = 80.dp
     val pickerThumbnail = 40.dp
     val pillPadding = 10.dp
     val tabIndicator = 2.dp
@@ -52,7 +52,6 @@ object Dimens {
     val navBar = 72.dp
     val navBarLarge = 120.dp
     const val PHOTO_ASPECT = 1.79f
-    val photoPlaceholder = 200.dp
     val photoThumbnail = 72.dp
     val todayStrengthArtworkHeight = 96.dp
     val todayRoutineArtworkHeight = 88.dp
@@ -86,7 +85,6 @@ object Dimens {
     val calendarOrnamentHeight = 40.dp
     val artworkTextMinWidth = 184.dp
     val exercisePhotoArtworkWidth = 160.dp
-    val exercisePhotoCompactArtwork = 112.dp
     val playlistArtworkThumbnail = 68.dp
     val playlistHeaderMinHeight = 112.dp
     val playlistHeaderMaxHeight = 180.dp

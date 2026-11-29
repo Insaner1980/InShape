@@ -193,6 +193,7 @@ fun RecordedDatePicker(
         DatePicker(
             state,
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            colors = DatePickerDefaults.colors(todayDateBorderColor = InShapeTheme.colors.currentSet),
             dateFormatter = calendarDateFormatter(),
             title = { DateHeading(title, listOfNotNull(state.selectedDateMillis?.pickerDay())) },
             headline = null,
@@ -250,6 +251,7 @@ fun RecordedDateRangePicker(
         DateRangePicker(
             state,
             Modifier.weight(1f),
+            colors = DatePickerDefaults.colors(todayDateBorderColor = InShapeTheme.colors.currentSet),
             dateFormatter = calendarDateFormatter(),
             title = {
                 Column {

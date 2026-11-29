@@ -1,6 +1,5 @@
 package com.emmah.inshape.transfer
 
-import com.emmah.inshape.data.AssistantMemory
 import com.emmah.inshape.data.BodyObservation
 import com.emmah.inshape.data.CheckIn
 import com.emmah.inshape.data.EditorDraft
@@ -31,6 +30,10 @@ import java.util.zip.ZipOutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 
 @Serializable data class BackupEntry(val bytes: Long, val sha256: String)
 
@@ -50,7 +53,6 @@ data class StagedBackup(val manifest: BackupManifest, val data: JournalSnapshot,
     val checkIns: List<CheckIn>,
     val observations: List<BodyObservation>,
     val drafts: List<EditorDraft>,
-    val assistantMemories: List<AssistantMemory> = emptyList(),
     val healthStates: List<HealthShareState>,
     val pendingDeletions: List<HealthOutbox> = emptyList(),
     val programEnrollment: ProgramEnrollment? = null,
@@ -65,6 +67,7 @@ data class StagedBackup(val manifest: BackupManifest, val data: JournalSnapshot,
     val routineItems: List<RoutineItem>
 )
 object BackupArchive {
+    private const val FORMAT_VERSION = 5
     private const val MAX_TOTAL_BYTES = 1024L * 1024 * 1024
     private const val MAX_JSON_BYTES = 16L * 1024 * 1024
     private const val JOURNAL_ENTRY = "journal.json"
@@ -73,7 +76,7 @@ object BackupArchive {
     private val json = Json { encodeDefaults = true }
     private val metadataNames = setOf(JOURNAL_ENTRY, LIBRARY_ENTRY, PREFERENCES_ENTRY)
     private fun digest() = MessageDigest.getInstance("SHA-256")
-    private fun counts(data: JournalSnapshot, version: Int) = mapOf(
+    private fun counts(data: JournalSnapshot, version: Int, legacyMemoryCount: Int = 0) = mapOf(
         "workouts" to data.workouts.size,
         "items" to data.items.size, "sets" to data.sets.size,
         "checkIns" to data.checkIns.size, "observations" to data.observations.size,
@@ -84,9 +87,10 @@ object BackupArchive {
     ) + if (version >= 2) {
         mapOf(
             "programEnrollment" to (if (data.programEnrollment == null) 0 else 1),
-            "programLinks" to data.programLinks.size,
-            "assistantMemories" to data.assistantMemories.size
-        ) + if (version >= 3) mapOf("programDayOverrides" to data.programDayOverrides.size) else emptyMap()
+            "programLinks" to data.programLinks.size
+        ) +
+            (if (version <= 4) mapOf("assistantMemories" to legacyMemoryCount) else emptyMap()) +
+            (if (version >= 3) mapOf("programDayOverrides" to data.programDayOverrides.size) else emptyMap())
     } else {
         emptyMap()
     }
@@ -118,10 +122,10 @@ object BackupArchive {
         ) { "Backup exceeds the 1 GB or 2000-photo limit" }
         val manifest = json.encodeToString(
             BackupManifest(
-                formatVersion = 3,
+                formatVersion = FORMAT_VERSION,
                 createdAt = createdAt,
                 appVersion = appVersion,
-                counts = counts(data, 3),
+                counts = counts(data, FORMAT_VERSION),
                 entries = entries
             )
         ).toByteArray(Charsets.UTF_8)
@@ -188,7 +192,6 @@ object BackupArchive {
                         data.checkIns,
                         data.observations,
                         data.drafts,
-                        data.assistantMemories,
                         data.healthStates,
                         data.outbox.filter {
                             it.operation ==
@@ -239,7 +242,7 @@ object BackupArchive {
         val manifest = json.decodeFromString<BackupManifest>(
             readBounded(zip, 1024 * 1024).decodeToString(throwOnInvalidSequence = true)
         )
-        require(manifest.formatVersion in 1..3) {
+        require(manifest.formatVersion in 1..FORMAT_VERSION) {
             "Unsupported backup version ${manifest.formatVersion}. Update InShape before restoring."
         }
         parseWorkoutInstant(manifest.createdAt)
@@ -304,11 +307,12 @@ object BackupArchive {
     }
 
     private fun readData(directory: File, manifest: BackupManifest): JournalSnapshot {
-        val journal = json.decodeFromString<BackupJournal>(
-            File(
-                directory,
-                JOURNAL_ENTRY
-            ).readBytes().decodeToString(throwOnInvalidSequence = true)
+        val journalJson = File(directory, JOURNAL_ENTRY).readBytes().decodeToString(throwOnInvalidSequence = true)
+        val payload = json.parseToJsonElement(journalJson).jsonObject
+        val legacyMemories = payload["assistantMemories"]?.takeIf { manifest.formatVersion in 2..4 }
+        require(legacyMemories == null || legacyMemories is JsonArray) { "Invalid legacy memory data" }
+        val journal = json.decodeFromJsonElement<BackupJournal>(
+            if (legacyMemories == null) payload else JsonObject(payload - "assistantMemories")
         )
         val library = json.decodeFromString<BackupLibrary>(
             File(
@@ -344,11 +348,11 @@ object BackupArchive {
                 journal.pendingDeletions,
                 if (manifest.formatVersion >= 2) journal.programEnrollment else null,
                 if (manifest.formatVersion >= 2) journal.programLinks else emptyList(),
-                if (manifest.formatVersion >= 2) journal.assistantMemories else emptyList(),
                 if (manifest.formatVersion >= 3) journal.programDayOverrides else emptyList()
             )
         validateBackupData(data)
-        require(counts(data, manifest.formatVersion) == manifest.counts) { "Backup record counts do not match" }
+        val legacyMemoryCount = legacyMemories?.size ?: 0
+        require(counts(data, manifest.formatVersion, legacyMemoryCount) == manifest.counts) { "Backup record counts do not match" }
         require(
             manifest.entries.keys == metadataNames + data.photos.map {
                 it.path

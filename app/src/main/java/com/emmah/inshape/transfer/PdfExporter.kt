@@ -1,6 +1,7 @@
 package com.emmah.inshape.transfer
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -55,7 +56,12 @@ object PdfExporter {
         }
     }
 
-    internal fun writeContent(workouts: List<Workout>, observations: List<BodyObservation>, selection: ExportSelection, content: PdfContent) {
+    internal fun writeContent(
+        workouts: List<Workout>,
+        observations: List<BodyObservation>,
+        selection: ExportSelection,
+        content: PdfContent
+    ) {
         val observationsByCheckIn = if (selection.includeCheckIns) observations.groupBy { it.checkInId } else emptyMap()
         workouts.forEach { workout ->
             content.writeWorkout(workout, selection.includeNotes)
@@ -80,7 +86,7 @@ object PdfExporter {
         val row = workout.row
         paragraph("${LocalDate.parse(row.journalDate).longDate()} ${row.title}", heading = true)
         paragraph(
-            if (workout.hasPerformedWork) {
+            if (workout.qualifiesForAttendance) {
                 context.getString(R.string.export_recorded_exercises, workout.performedCount)
             } else {
                 context.getString(R.string.note_only_workout)
@@ -169,7 +175,9 @@ object PdfExporter {
     }
 }
 
-private class PdfPages(override val context: Context, private val workoutCount: Int) : AutoCloseable, PdfContent {
+private class PdfPages(override val context: Context, private val workoutCount: Int) :
+    AutoCloseable,
+    PdfContent {
     private val document = PdfDocument()
     private var page: PdfDocument.Page? = null
     private var pageNumber = 0
@@ -186,7 +194,7 @@ private class PdfPages(override val context: Context, private val workoutCount: 
         val nextPage = document.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
         page = nextPage
         val canvas = nextPage.canvas
-        canvas.drawColor(LightColors.background.toArgb())
+        canvas.drawColor(Color.WHITE)
         paint.textSize = 18f
         paint.typeface = Typeface.create(PDF_FONT_FAMILY, Typeface.BOLD)
         canvas.drawText(context.getString(R.string.export_title), 40f, 38f, paint)

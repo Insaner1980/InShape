@@ -189,14 +189,10 @@ class BackupService(private val container: AppContainer, private val ioDispatche
             dao.clearProgramEnrollment()
             dao.clearProgramLinks()
             dao.clearProgramDayOverrides()
-            dao.clearAssistantDrafts()
-            dao.clearAssistantReceipts()
-            dao.clearAssistantMemories()
             data.exercises.forEach { dao.put(it) }
             data.programEnrollment?.let { dao.put(it) }
             data.programLinks.forEach { dao.put(it) }
             data.programDayOverrides.forEach { dao.put(it) }
-            data.assistantMemories.forEach { dao.put(it) }
             data.routines.forEach { dao.put(it) }
             data.routineItems.forEach { dao.put(it) }
             data.workouts.forEach { dao.insertWorkout(it) }

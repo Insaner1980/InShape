@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
-internal class UiException(val text: Int, val quantity: Int? = null) : IllegalArgumentException()
+internal open class UiException(val text: Int, val quantity: Int? = null) : IllegalArgumentException()
 
 @OptIn(ExperimentalContracts::class)
 internal fun requireUi(condition: Boolean, @StringRes text: Int) {

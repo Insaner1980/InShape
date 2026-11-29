@@ -1,21 +1,39 @@
 package com.emmah.inshape.health
 
 import android.content.Context
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.core.app.ApplicationProvider
 import com.emmah.inshape.AppContainer
@@ -31,6 +49,7 @@ import com.emmah.inshape.data.WorkoutEntity
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.ui
 import com.emmah.inshape.ui.theme.InShapeTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,14 +109,115 @@ class HealthControlsTest {
         compose.onNodeWithText(ui(R.string.allow_removals)).assertDoesNotExist()
     }
 
+    @Test fun settingsRefreshDeniedGrantedAndRevokedPermissionsIndependentlyAtLargeText() {
+        val firstRead = CompletableDeferred<Unit>()
+        val share = HealthCapability.SHARE.permission
+        val steps = HealthCapability.STEPS.permission
+        var grants = setOf(steps)
+        val requests = mutableListOf<Set<String>>()
+        var permissionRequestCode = 0
+        val permissionLauncher = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?
+                ) {
+                    permissionRequestCode = requestCode
+                    requests += (input as Set<*>).filterIsInstance<String>().toSet()
+                }
+            }
+        }
+        val lifecycleOwner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnIdle { lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        compose.setContent {
+            val vm = viewModel { JournalViewModel(container) }
+            val data by vm.snapshot.collectAsState()
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides permissionLauncher,
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalDensity provides Density(LocalDensity.current.density, 2f)
+            ) {
+                InShapeTheme {
+                    Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
+                        data?.let {
+                            HealthSettings(it, vm, isAvailable = { true }, readGrants = {
+                                firstRead.await()
+                                grants
+                            })
+                        }
+                    }
+                }
+            }
+        }
+        val shareSwitch = compose.onNodeWithContentDescription(ui(HealthCapability.SHARE.label))
+        val stepsSwitch = compose.onNodeWithContentDescription(ui(HealthCapability.STEPS.label))
+        val grantButton = compose.onNodeWithText(ui(R.string.allow_access))
+        fun waitFor(text: String, count: Int) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().size == count
+        }
+        fun reportPermissionResult(permissions: Set<String>) = compose.runOnIdle {
+            grants = permissions
+            permissionLauncher.activityResultRegistry.dispatchResult(permissionRequestCode, permissions)
+        }
+
+        waitFor("Tarkistetaan lupaa", 4)
+        shareSwitch.assertIsOff().assertIsNotEnabled()
+        firstRead.complete(Unit)
+        waitFor("Pois käytöstä", 4)
+        shareSwitch.performScrollTo().performClick()
+        reportPermissionResult(setOf(steps))
+        waitFor("Lupa puuttuu", 1)
+        shareSwitch.assertIsOff().assertIsNotEnabled()
+        assertEquals(listOf(setOf(share)), requests)
+
+        stepsSwitch.performScrollTo().performClick()
+        waitFor("Käytössä", 1)
+        stepsSwitch.assertIsOn()
+        grantButton.performScrollTo().performClick()
+        reportPermissionResult(setOf(share, steps))
+        waitFor("Käytössä", 2)
+        shareSwitch.assertIsOn()
+        stepsSwitch.assertIsOn()
+
+        compose.runOnIdle {
+            lifecycleOwner.lifecycle.currentState = Lifecycle.State.STARTED
+            grants = setOf(steps)
+            lifecycleOwner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        waitFor("Lupa puuttuu", 1)
+        shareSwitch.assertIsOff().assertIsNotEnabled()
+        stepsSwitch.assertIsOn()
+        assertEquals(listOf(setOf(share), setOf(share)), requests)
+        compose.onNodeWithText("Poista käytöstä").performScrollTo().performClick()
+        waitFor("Pois käytöstä", 3)
+        grantButton.assertDoesNotExist()
+        assertEquals(Preferences(readSteps = true), runBlocking { container.repository.snapshot().preferences })
+        stepsSwitch.performScrollTo().performClick()
+        waitFor("Pois käytöstä", 4)
+        stepsSwitch.assertIsOff()
+        assertEquals(Preferences(), runBlocking { container.repository.snapshot().preferences })
+        assertEquals(listOf(setOf(share), setOf(share)), requests)
+    }
+
     @Test fun aRestoredWorkoutCanReviewReconciliationAndRemovalWithoutChangingTheRecord() {
         val session = SessionItem(
-            workoutId = workout.id, exerciseId = "lift", equipmentId = "machine", name = "Soutu",
-            category = "Machine", basis = "duration", quickCompletedAt = time
+            workoutId = workout.id,
+            exerciseId = "lift",
+            equipmentId = "machine",
+            name = "Soutu",
+            category = "Machine",
+            basis = "duration",
+            quickCompletedAt = time
         )
         val data = mutableStateOf(
             JournalSnapshot(
-                workouts = listOf(workout), items = listOf(session), healthStates = listOf(shared),
+                workouts = listOf(workout),
+                items = listOf(session),
+                healthStates = listOf(shared),
                 preferences = Preferences(shareWorkouts = true)
             )
         )

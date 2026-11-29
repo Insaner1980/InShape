@@ -2,16 +2,19 @@ package com.emmah.inshape.feature.today
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -31,8 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.emmah.inshape.R
 import com.emmah.inshape.data.JournalSnapshot
@@ -44,10 +50,14 @@ import com.emmah.inshape.data.weekStart
 import com.emmah.inshape.feature.library.routineArtwork
 import com.emmah.inshape.feature.library.routineSummary
 import com.emmah.inshape.ui.components.ArtworkHeader
+import com.emmah.inshape.ui.components.ButtonSize
+import com.emmah.inshape.ui.components.ConfirmDialog
+import com.emmah.inshape.ui.components.DisplayHeading
+import com.emmah.inshape.ui.components.GroupedPanel
 import com.emmah.inshape.ui.components.HeaderIconButton
-import com.emmah.inshape.ui.components.InShapeCard
 import com.emmah.inshape.ui.components.ListCard
 import com.emmah.inshape.ui.components.ListRow
+import com.emmah.inshape.ui.components.MainPageHeader
 import com.emmah.inshape.ui.components.Page
 import com.emmah.inshape.ui.components.PrimaryButton
 import com.emmah.inshape.ui.components.ProgressSegments
@@ -56,7 +66,6 @@ import com.emmah.inshape.ui.components.ScreenHeader
 import com.emmah.inshape.ui.components.ScrollableEditorSheet
 import com.emmah.inshape.ui.components.SectionHeader
 import com.emmah.inshape.ui.components.TextAction
-import com.emmah.inshape.ui.theme.ArtworkWash
 import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
@@ -65,9 +74,10 @@ import com.emmah.inshape.ui.theme.displayedDurationSeconds
 import com.emmah.inshape.ui.theme.finnishLocale
 import com.emmah.inshape.ui.theme.formatDuration
 import com.emmah.inshape.ui.theme.formatElapsed
+import com.emmah.inshape.ui.theme.longDate
 import com.emmah.inshape.ui.theme.rememberElapsedSeconds
 import com.emmah.inshape.ui.theme.shortDate
-import com.emmah.inshape.ui.theme.todayTitle
+import com.emmah.inshape.ui.theme.todaySubtitle
 import com.emmah.inshape.ui.theme.workoutTime
 import java.time.Clock
 import java.time.Instant
@@ -91,7 +101,10 @@ internal class TodayNavigation(
     val onSettings: () -> Unit,
     val onMusic: () -> Unit,
     val onWorkout: (String) -> Unit,
-    val onCreateRoutine: () -> Unit
+    val onDiscard: (String) -> Unit,
+    val onHistoryDay: (LocalDate) -> Unit,
+    val onProgram: () -> Unit,
+    val onStartProgram: () -> Unit
 )
 
 @Composable
@@ -102,8 +115,7 @@ internal fun TodayScreen(
     onStart: (StartSource) -> Unit,
     clock: Clock,
     modifier: Modifier = Modifier,
-    nextProgramLabel: String? = null,
-    onProgram: () -> Unit = {},
+    nextWorkoutTitle: String? = null,
     healthContext: @Composable () -> Unit = {}
 ) {
     val uses24Hours = DateFormat.is24HourFormat(LocalContext.current)
@@ -120,45 +132,94 @@ internal fun TodayScreen(
     val active = data.active
     var startSheet by rememberSaveable { mutableStateOf(false) }
     val routine = suggestedRoutine(data)
-    Page(modifier) {
-        ScreenHeader(
-            today.todayTitle(),
-            maxLines = 1,
-            titleStyle = InShapeType.todayTitle,
-            trailing = {
-                Row {
-                    HeaderIconButton(Icons.Outlined.MusicNote, stringResource(R.string.music), navigation.onMusic)
-                    HeaderIconButton(Icons.Outlined.Settings, stringResource(R.string.settings), navigation.onSettings)
+    val routineIds = remember(data.routineItems) { data.routineItems.map { it.routineId }.toSet() }
+    val availableRoutines = data.routines.filter { it.id in routineIds }
+    Page(modifier, topBar = {
+        MainPageHeader {
+            ScreenHeader(
+                stringResource(R.string.today),
+                warm = true,
+                subtitle = today.todaySubtitle(),
+                trailing = {
+                    Row {
+                        HeaderIconButton(Icons.Outlined.MusicNote, stringResource(R.string.music), navigation.onMusic)
+                        HeaderIconButton(Icons.Outlined.Settings, stringResource(R.string.settings), navigation.onSettings)
+                    }
                 }
+            )
+        }
+    }) {
+        if (active == null && nextWorkoutTitle != null) {
+            GroupedPanel(Modifier.padding(top = Dimens.itemGap)) {
+                DisplayHeading(nextWorkoutTitle, style = InShapeType.warmHeading, mixedCase = true)
+                PrimaryButton(
+                    stringResource(R.string.start_workout),
+                    navigation.onStartProgram,
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.Outlined.PlayArrow,
+                    size = ButtonSize.Large
+                )
+                TextAction(stringResource(R.string.review_program_workout), navigation.onProgram)
             }
-        )
-        if (active == null && nextProgramLabel != null) {
-            InShapeCard {
-                Text(nextProgramLabel, style = MaterialTheme.typography.titleLarge)
-                PrimaryButton(stringResource(R.string.review_program_workout), onProgram, Modifier.fillMaxWidth())
-            }
-            TextAction(stringResource(R.string.free_workout), { onStart(StartSource.Empty) }, icon = Icons.Outlined.Add)
         } else {
-            TodayWorkoutCard(data, routine, active, uses24Hours, clock, onStart, navigation.onWorkout)
-        }
-        if (active == null) {
-            if (data.routines.isEmpty()) {
-                TextAction(stringResource(R.string.create_routine), navigation.onCreateRoutine, icon = Icons.Outlined.Add)
+            var confirm by rememberSaveable(active?.row?.id) { mutableStateOf(false) }
+            val cardActions = if (active == null) {
+                Modifier
             } else {
-                TextAction(stringResource(R.string.other_routine), { startSheet = true }, icon = Icons.Outlined.SwapHoriz)
+                val resume = stringResource(R.string.resume_workout)
+                Modifier.testTag("active-workout-card").combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = resume,
+                    onLongClickLabel = stringResource(R.string.cancel_active_workout),
+                    onLongClick = { confirm = true },
+                    onClick = { navigation.onWorkout(active.row.id) }
+                )
+            }
+            TodayWorkoutCard(
+                data,
+                routine,
+                active,
+                uses24Hours,
+                clock,
+                onStart,
+                modifier = Modifier.padding(top = Dimens.itemGap).then(cardActions)
+            )
+            if (active != null && confirm) {
+                ConfirmDialog(
+                    stringResource(R.string.cancel_active_question),
+                    stringResource(R.string.cancel_active_message),
+                    stringResource(R.string.cancel_active_workout),
+                    true,
+                    {
+                        confirm = false
+                        navigation.onDiscard(active.row.id)
+                    },
+                    { confirm = false },
+                    dismissLabel = stringResource(R.string.continue_action)
+                )
             }
         }
-        TodayWeek(week, today, thisWeek, data.preferences.weeklyGoal)
+        if (active == null && (nextWorkoutTitle != null || availableRoutines.isNotEmpty())) {
+            TextAction(
+                stringResource(R.string.other_routine),
+                { startSheet = true },
+                Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.SwapHoriz
+            )
+        }
+        TodayWeek(week, today, thisWeek, data.preferences.weeklyGoal, navigation.onHistoryDay)
         history.firstOrNull()?.let { last ->
-            SectionHeader(stringResource(R.string.last_workout))
-            ListCard {
+            SectionHeader(stringResource(R.string.last_workout), warm = true)
+            ListCard(grouped = true) {
                 item {
                     val date = LocalDate.parse(last.row.journalDate)
                     ListRow(
                         last.row.title,
                         subtitle = listOfNotNull(date.shortDate(), last.row.displayedDurationSeconds()?.let(::formatDuration))
                             .joinToString(", "),
-                        onClick = { navigation.onWorkout(last.row.id) }
+                        onClick = { navigation.onWorkout(last.row.id) },
+                        titleStyle = MaterialTheme.typography.titleMedium,
+                        grouped = true
                     )
                 }
             }
@@ -166,9 +227,9 @@ internal fun TodayScreen(
         healthContext()
     }
     if (startSheet && active == null) {
-        ScrollableEditorSheet(stringResource(R.string.start_workout), { startSheet = false }) {
+        ScrollableEditorSheet(stringResource(R.string.other_routine), { startSheet = false }) {
             ListCard {
-                data.routines.forEach { saved ->
+                availableRoutines.forEach { saved ->
                     item {
                         val count = data.routineItems.count { it.routineId == saved.id }
                         ListRow(saved.title, subtitle = routineSummary(count, saved.durationMinutes), onClick = {
@@ -196,29 +257,18 @@ private fun TodayWorkoutCard(
     uses24Hours: Boolean,
     clock: Clock,
     onStart: (StartSource) -> Unit,
-    onWorkout: (String) -> Unit
+    modifier: Modifier = Modifier
 ) {
     val colors = InShapeTheme.colors
     val recordedStart = active?.row?.start?.takeUnless { active.row.timingNeedsReview }
         ?.let { runCatching { parseWorkoutInstant(it) }.getOrNull() }
     val elapsed by rememberElapsedSeconds(recordedStart, clock)
-    val accent = active != null && !colors.isDark
-    InShapeCard(
-        Modifier.padding(top = Dimens.itemGap),
-        color = if (accent) {
-            colors.ink
-        } else if (active != null) {
-            colors.surface
-        } else {
-            colors.background
-        },
-        gap = Dimens.itemGap,
-        wash = if (active != null) ArtworkWash.Active.brush(useDark = true) else ArtworkWash.Routine.brush()
-    ) {
-        val text = if (accent) colors.onInk else colors.text
-        val secondary = if (accent) colors.onInk.copy(alpha = .72f) else colors.textSecondary
+    GroupedPanel(modifier) {
+        val text = colors.text
+        val secondary = colors.textSecondary
         if (active != null) {
             ActiveWorkoutContent(active, recordedStart, uses24Hours, elapsed, text, secondary)
+            Text(stringResource(R.string.resume_workout), color = text, style = MaterialTheme.typography.labelLarge)
         } else {
             val items = remember(routine, data.routineItems) { data.routineItems.filter { it.routineId == routine?.id } }
             val artwork = remember(items, routine, data.exercises) {
@@ -243,10 +293,10 @@ private fun TodayWorkoutCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                     if (routine == null) {
-                        Text(stringResource(R.string.empty_workout), color = text, style = MaterialTheme.typography.titleLarge)
+                        DisplayHeading(stringResource(R.string.empty_workout), style = InShapeType.warmHeading, mixedCase = true)
                     } else {
                         Text(stringResource(R.string.next_up), color = secondary, style = MaterialTheme.typography.labelSmall)
-                        Text(routine.title, color = text, style = MaterialTheme.typography.titleLarge)
+                        DisplayHeading(routine.title, style = InShapeType.warmHeading, mixedCase = true)
                         Text(
                             routineSummary(items.size, routine.durationMinutes),
                             color = secondary,
@@ -255,14 +305,14 @@ private fun TodayWorkoutCard(
                     }
                 }
             }
+            PrimaryButton(
+                stringResource(R.string.start_workout),
+                { onStart(routine?.let { StartSource.Routine(it.id) } ?: StartSource.Empty) },
+                Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.PlayArrow,
+                size = ButtonSize.Large
+            )
         }
-        PrimaryButton(stringResource(if (active == null) R.string.start_workout else R.string.resume_workout), {
-            if (active != null) {
-                onWorkout(active.row.id)
-            } else {
-                onStart(routine?.let { StartSource.Routine(it.id) } ?: StartSource.Empty)
-            }
-        }, Modifier.fillMaxWidth(), icon = if (active == null) Icons.Outlined.PlayArrow else null, inverted = accent)
     }
 }
 
@@ -282,9 +332,9 @@ private fun ActiveWorkoutContent(
         mirror = true
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
-            Text(active.row.title, color = text, style = MaterialTheme.typography.titleLarge)
+            DisplayHeading(active.row.title, style = InShapeType.warmHeading, color = text, mixedCase = true)
             if (elapsed != null) {
-                Text(formatElapsed(elapsed), color = text, style = MaterialTheme.typography.displaySmall)
+                Text(formatElapsed(elapsed), color = InShapeTheme.colors.currentSetText, style = InShapeType.summaryValue)
             } else {
                 Text(
                     stringResource(R.string.started_at, LocalDate.parse(active.row.journalDate).shortDate()),
@@ -302,8 +352,7 @@ private fun ActiveWorkoutContent(
                 else -> ProgressState.Pending
             }
         },
-        stringResource(R.string.exercise_completion, active.doneCount, active.items.size),
-        onDarkSurface = true
+        stringResource(R.string.exercise_completion, active.doneCount, active.items.size)
     )
     Row(
         Modifier.fillMaxWidth(),
@@ -327,7 +376,7 @@ private fun ActiveWorkoutContent(
 }
 
 @Composable
-private fun TodayWeek(week: LocalDate, today: LocalDate, thisWeek: List<Workout>, weeklyGoal: Int?) {
+private fun TodayWeek(week: LocalDate, today: LocalDate, thisWeek: List<Workout>, weeklyGoal: Int?, onDay: (LocalDate) -> Unit) {
     val colors = InShapeTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.itemGap)) {
         Row(
@@ -336,8 +385,8 @@ private fun TodayWeek(week: LocalDate, today: LocalDate, thisWeek: List<Workout>
         ) {
             Text(
                 stringResource(R.string.this_week),
-                Modifier.weight(1f).alignByBaseline(),
-                style = MaterialTheme.typography.titleLarge
+                Modifier.weight(1f).alignByBaseline().semantics { heading() },
+                style = InShapeType.warmSection
             )
             if (weeklyGoal != null) {
                 Text(
@@ -348,24 +397,30 @@ private fun TodayWeek(week: LocalDate, today: LocalDate, thisWeek: List<Workout>
                 )
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            for (day in 0..6) {
-                val date = week.plusDays(day.toLong())
-                val done = thisWeek.any { it.row.journalDate == date.toString() }
-                TodayWeekDay(date, done, date == today)
+        GroupedPanel(contentPadding = PaddingValues(Dimens.innerSmall)) {
+            Row(Modifier.fillMaxWidth()) {
+                for (day in 0..6) {
+                    val date = week.plusDays(day.toLong())
+                    val done = thisWeek.any { it.row.journalDate == date.toString() }
+                    TodayWeekDay(date, done, date == today) { onDay(date) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.TodayWeekDay(date: LocalDate, done: Boolean, isToday: Boolean) {
+private fun RowScope.TodayWeekDay(date: LocalDate, done: Boolean, isToday: Boolean, onClick: () -> Unit) {
     val colors = InShapeTheme.colors
     val status = stringResource(if (done) R.string.workout_recorded else R.string.no_workout)
     val today = if (isToday) ", " + stringResource(R.string.today_lowercase) else ""
-    val description = stringResource(R.string.day_workout_status, date.shortDate(), status, today)
+    val description = stringResource(R.string.day_workout_status, date.longDate(), status, today)
     Column(
-        Modifier.weight(1f).semantics { contentDescription = description },
+        Modifier.weight(1f).heightIn(min = Dimens.touch).clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.open_history_day),
+            onClick = onClick
+        ).semantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimens.innerTiny)
     ) {
@@ -375,7 +430,7 @@ private fun RowScope.TodayWeekDay(date: LocalDate, done: Boolean, isToday: Boole
             color = if (done) colors.ink else Color.Transparent,
             border = when {
                 done -> null
-                isToday -> BorderStroke(Dimens.ring, colors.ink)
+                isToday -> BorderStroke(Dimens.ring, colors.currentSet)
                 else -> BorderStroke(Dimens.line, colors.markRing)
             }
         ) {

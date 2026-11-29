@@ -21,7 +21,6 @@ data class JournalSnapshot(
     val outbox: List<HealthOutbox> = emptyList(),
     val programEnrollment: ProgramEnrollment? = null,
     val programLinks: List<ProgramExerciseLink> = emptyList(),
-    val assistantMemories: List<AssistantMemory> = emptyList(),
     val programDayOverrides: List<ProgramDayOverride> = emptyList()
 ) {
     private fun hydrate(rows: List<WorkoutEntity>): List<Workout> {
@@ -59,7 +58,8 @@ data class Workout(val row: WorkoutEntity, val items: List<WorkoutItem>, val che
             return items.filterNot { it.row.id in substituted }
         }
     val hasPerformedWork: Boolean get() = items.any { it.hasPerformedWork }
-    val qualifiesForAttendance: Boolean get() = row.state == "COMPLETED" && hasPerformedWork
+    val qualifiesForAttendance: Boolean
+        get() = row.state == "COMPLETED" && (hasPerformedWork || (row.timedVisit && (row.durationSeconds ?: 0) > 0))
     val isPastEntry: Boolean get() = row.kind == "PAST"
     val doneCount: Int get() = items.count { it.row.disposition == "DONE" }
     val performedCount: Int get() = items.count { it.hasPerformedWork }
@@ -92,6 +92,54 @@ data class WorkoutItem(val row: SessionItem, val sets: List<SessionSet>) {
         plan = row.plan
     )
 }
+internal val Exercise.recordingMode: String get() = if (basis == "duration") "DURATION" else "SETS"
+
+internal fun Exercise.sessionItem(workoutId: String, position: Int, itemId: String = newId()) = SessionItem(
+    id = itemId, workoutId = workoutId, exerciseId = id, equipmentId = equipmentId,
+    name = name, equipmentName = equipmentName, category = category, basis = basis, mode = recordingMode,
+    setup = settings.joinToString(", ") { "${it.label}: ${it.value}" }, position = position
+)
+
+internal data class RecordedWorkoutEdit(
+    val title: String,
+    val date: String,
+    val note: String,
+    val timing: WorkoutTiming?,
+    val sets: List<RecordedSetEdit>,
+    val durations: Map<String, String>,
+    val added: List<RecordedExerciseAddition>,
+    val removed: Set<String>
+)
+
+@Serializable
+internal data class RecordedExerciseAddition(val itemId: String, val exercise: Exercise, val catalogId: String? = null) {
+    fun item(workoutId: String, position: Int, source: Exercise = exercise) = source.sessionItem(workoutId, position, itemId).copy(
+        disposition = "DONE"
+    )
+}
+
+@Serializable
+internal data class RecordedSetEdit(
+    val id: String,
+    val itemId: String,
+    val load: String = "",
+    val reps: String = "",
+    val rir: String = "",
+    val added: Boolean = false,
+    val removed: Boolean = false,
+    val undone: Boolean = false
+) {
+    val isBlank: Boolean get() = load.isBlank() && reps.isBlank() && rir.isBlank()
+}
+
+internal fun SessionSet.recordedInput() = RecordedSetEdit(
+    id,
+    itemId,
+    load ?: rawLoad.takeIf { loadEntered }.orEmpty(),
+    reps?.toString() ?: rawReps.takeIf { repsEntered }.orEmpty(),
+    rir?.toString().orEmpty()
+)
+
 data class DateRange(val start: LocalDate, val end: LocalDate) {
     operator fun contains(date: String): Boolean = LocalDate.parse(date) in start..end
 }

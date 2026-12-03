@@ -907,13 +907,13 @@ internal fun com.emmah.inshape.feature.program.ProgramDayEditor(catalog: com.emm
     - onBack: STABLE (function type)
 
 @Composable
-private fun com.emmah.inshape.feature.program.ProgramDayMovements(day: com.emmah.inshape.feature.program.ProgramDay, library: kotlin.collections.List<com.emmah.inshape.data.Exercise>, context: android.content.Context, draft: com.emmah.inshape.feature.program.DayEditorDraft, editingId: kotlin.String?, enabled: kotlin.Boolean, onEdit: kotlin.Function1<com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>, onTarget: kotlin.Function2<com.emmah.inshape.feature.program.ProgramSlot, com.emmah.inshape.feature.program.TargetInput, kotlin.Unit>, onRemove: kotlin.Function2<kotlin.Int, com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>): kotlin.Unit
+private fun com.emmah.inshape.feature.program.ProgramDayMovements(day: com.emmah.inshape.feature.program.ProgramDay, library: kotlin.collections.List<com.emmah.inshape.data.Exercise>, links: kotlin.collections.List<com.emmah.inshape.data.ProgramExerciseLink>, draft: com.emmah.inshape.feature.program.DayEditorDraft, editingId: kotlin.String?, enabled: kotlin.Boolean, onEdit: kotlin.Function1<com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>, onTarget: kotlin.Function2<com.emmah.inshape.feature.program.ProgramSlot, com.emmah.inshape.feature.program.TargetInput, kotlin.Unit>, onRemove: kotlin.Function2<kotlin.Int, com.emmah.inshape.feature.program.ProgramSlot, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
     - day: RUNTIME (requires runtime check)
     - library: RUNTIME (requires runtime check)
-    - context: UNSTABLE (Java class; stability cannot be inferred)
+    - links: RUNTIME (requires runtime check)
     - draft: RUNTIME (requires runtime check)
     - editingId: STABLE (class with no mutable properties)
     - enabled: STABLE (primitive type)
@@ -999,7 +999,7 @@ internal fun com.emmah.inshape.feature.program.ProgramProgressionReview(data: co
     - vm: UNSTABLE (has mutable properties or unstable members)
 
 @Composable
-internal fun com.emmah.inshape.feature.program.ProgramScreen(catalog: com.emmah.inshape.feature.program.ProgramCatalog, program: com.emmah.inshape.feature.program.TrainingProgram?, enrolled: kotlin.Boolean, exercises: kotlin.collections.List<com.emmah.inshape.data.Exercise>, onUse: kotlin.Function0<kotlin.Unit>, onRestart: kotlin.Function0<kotlin.Unit>, onEdit: kotlin.Function1<kotlin.String, kotlin.Unit>, onGuide: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>): kotlin.Unit
+internal fun com.emmah.inshape.feature.program.ProgramScreen(catalog: com.emmah.inshape.feature.program.ProgramCatalog, program: com.emmah.inshape.feature.program.TrainingProgram?, enrolled: kotlin.Boolean, exercises: kotlin.collections.List<com.emmah.inshape.data.Exercise>, links: kotlin.collections.List<com.emmah.inshape.data.ProgramExerciseLink>, onUse: kotlin.Function0<kotlin.Unit>, onRestart: kotlin.Function0<kotlin.Unit>, onEdit: kotlin.Function1<kotlin.String, kotlin.Unit>, onGuide: kotlin.Function2<kotlin.String, kotlin.String, kotlin.Unit>): kotlin.Unit
   skippable: true
   restartable: true
   params:
@@ -1007,6 +1007,7 @@ internal fun com.emmah.inshape.feature.program.ProgramScreen(catalog: com.emmah.
     - program: RUNTIME (requires runtime check)
     - enrolled: STABLE (primitive type)
     - exercises: RUNTIME (requires runtime check)
+    - links: RUNTIME (requires runtime check)
     - onUse: STABLE (function type)
     - onRestart: STABLE (function type)
     - onEdit: STABLE (function type)

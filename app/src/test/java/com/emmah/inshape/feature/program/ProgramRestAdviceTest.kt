@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
+import com.emmah.inshape.data.ProgramExerciseLink
 import com.emmah.inshape.ui
 import com.emmah.inshape.ui.theme.InShapeTheme
 import org.junit.Rule
@@ -41,19 +42,20 @@ class ProgramRestAdviceTest {
         val scheduled = catalog.copy(scheduling = catalog.scheduling.copy(restDaysBetweenStrengthSessionsMinimum = days))
         val program = scheduled.programs.single()
         val day = program.sessions.single()
-        val press = day.exercises.first().copy(sets = 3, target = ProgramReps(15, 15, false), preparedLoad = "25")
+        val press = day.exercises.first().copy(sets = 3, target = ProgramReps(8, 12, false), preparedLoad = "25", preparedReps = 10)
         val trainer = Exercise(name = "Crosstrainer", basis = "duration")
-        val timed = personalProgramSlot(trainer, 1, ProgramReps(1, 1, false)).copy(preparedDurationMinutes = 3)
-        val prepared = program.copy(sessions = listOf(day.withExercises(listOf(press) + day.exercises.drop(1) + timed)))
+        val timed = day.exercises.last().copy(preparedDurationMinutes = 3)
+        val prepared = program.copy(sessions = listOf(day.withExercises(listOf(press) + day.exercises.drop(1).dropLast(1) + timed)))
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 InShapeTheme {
-                    ProgramScreen(scheduled, prepared, false, listOf(trainer), {}, {}, {}, { _, _ -> })
+                    val links = listOf(ProgramExerciseLink(timed.exerciseId, trainer.id))
+                    ProgramScreen(scheduled, prepared, false, listOf(trainer), links, {}, {}, {}, { _, _ -> })
                 }
             }
         }
         compose.onNodeWithText("2–3 kertaa viikossa, 1 h 15 min").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("3 × 15, 25 kg").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("3 × 10, 25 kg").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("3 min").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(ui(R.string.program_more_information)).performScrollTo().performClick()
         compose.onNodeWithText(expected).performScrollTo().assertIsDisplayed()

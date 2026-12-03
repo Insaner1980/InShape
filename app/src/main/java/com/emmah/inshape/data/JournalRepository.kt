@@ -115,16 +115,6 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         }
     internal suspend fun ensureLibraryDefaults(catalog: ProgramCatalog) = db.withTransaction {
         updatePersonalWorkoutTitles(catalog)
-        val enrolled = dao.programEnrollment()
-        if (enrolled?.catalogVersion == catalog.schemaVersion && catalog.archivedPrograms.any { it.id == enrolled.programId }) {
-            dao.put(
-                ProgramEnrollment(
-                    programId = catalog.programs.single().id,
-                    catalogVersion = catalog.schemaVersion,
-                    baselineDate = LocalDate.now(clock).toString()
-                )
-            )
-        }
         mergeLegacyChestPress()
         val saved = dao.exercises()
         for (exercise in gymExercises) {
@@ -138,8 +128,8 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         val exercises = dao.exercises()
         val old = exercises.filter { !it.archived && it.name.equals(LEGACY_CHEST_PRESS_NAME, ignoreCase = true) }
         val kept = exercises.firstOrNull { !it.archived && it.name.equals(CHEST_PRESS_NAME, ignoreCase = true) }
-            ?: old.firstOrNull()?.copy(name = CHEST_PRESS_NAME)?.also { dao.put(it) }
-        val duplicates = old.filter { it.id != kept?.id }
+            ?: old.singleOrNull()?.copy(name = CHEST_PRESS_NAME)?.also { dao.put(it) }
+        val duplicates = old.filter { kept != null && it.id != kept.id && it.equipmentId == kept.equipmentId && it.basis == kept.basis }
         val removedIds = duplicates.map { it.id }.toSet()
         if (kept != null && duplicates.isNotEmpty()) {
             mergeChestPressRecords(kept, duplicates, removedIds)
@@ -149,7 +139,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
 
     private suspend fun mergeChestPressRecords(kept: Exercise, duplicates: List<Exercise>, removedIds: Set<String>) {
         for (item in dao.items().filter { it.exerciseId in removedIds }) {
-            dao.put(item.copy(exerciseId = kept.id, equipmentId = kept.equipmentId, name = kept.name))
+            dao.put(item.copy(exerciseId = kept.id, name = kept.name))
         }
         for (item in dao.routineItems().filter { it.exerciseId in removedIds }) dao.put(item.copy(exerciseId = kept.id))
         for (photo in dao.photos().filter { it.exerciseId in removedIds }) dao.put(photo.copy(exerciseId = kept.id))
@@ -167,6 +157,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
 
     private suspend fun mergeChestPressProgramDays(keptId: String?, removedIds: Set<String>) {
         val keptSlotKey = keptId?.let { "local_$it" }
+        val linkedPress = dao.programLinks().singleOrNull { it.catalogExerciseId == CHEST_PRESS_CATALOG_ID }
         for (record in dao.programDayOverrides()) {
             val slots = record.day.exercises.map { slot ->
                 updateChestPressSlot(slot, keptId, keptSlotKey, removedIds)
@@ -174,7 +165,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             val localPress = slots.firstOrNull { it.exerciseId == keptSlotKey }
             val catalogPress = slots.firstOrNull { it.exerciseId == CHEST_PRESS_CATALOG_ID }
             val duplicate = catalogPress?.takeIf {
-                localPress != null && (it.preferredExerciseId == null || it.preferredExerciseId == keptId)
+                localPress != null && (it.preferredExerciseId ?: linkedPress?.exerciseId) == keptId
             }
             val merged = slots.filterNot { it == duplicate }.distinctBy { it.exerciseId }
             if (merged != record.day.exercises) {
@@ -190,7 +181,13 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
     private fun updateChestPressSlot(slot: ProgramSlot, keptId: String?, keptSlotKey: String?, removedIds: Set<String>): ProgramSlot =
         slot.copy(
             exerciseId = keptSlotKey?.takeIf { slot.localExerciseId in removedIds } ?: slot.exerciseId,
-            name = if (slot.name.equals(LEGACY_CHEST_PRESS_NAME, ignoreCase = true)) CHEST_PRESS_NAME else slot.name,
+            name = if (slot.name.equals(LEGACY_CHEST_PRESS_NAME, ignoreCase = true) &&
+                (slot.localExerciseId ?: slot.preferredExerciseId)?.let { it == keptId || it in removedIds } != false
+            ) {
+                CHEST_PRESS_NAME
+            } else {
+                slot.name
+            },
             preferredExerciseId = if (slot.preferredExerciseId in removedIds) keptId else slot.preferredExerciseId,
             alternatives = slot.alternatives.map { alt ->
                 if (alt.exerciseId == CHEST_PRESS_CATALOG_ID && alt.name == LEGACY_CHEST_PRESS_NAME) {
@@ -686,7 +683,12 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         dao.deleteSet(id)
         changed(item(row.itemId).workoutId)
     }
-    suspend fun useAlternative(itemId: String, exerciseId: String, requireCurrent: Boolean = false): String = db.withTransaction {
+    suspend fun useAlternative(
+        itemId: String,
+        exerciseId: String,
+        requireCurrent: Boolean = false,
+        inheritSuggestedReps: Boolean = true
+    ): String = db.withTransaction {
         val original = item(itemId)
         if (requireCurrent) {
             val workout = snapshot().workout(original.workoutId)!!
@@ -702,12 +704,14 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                 plan = original.plan?.copy(catalogExerciseId = null)
             )
         )
-        val remaining = dao.sets().filter { it.itemId == itemId && it.completedAt == null }
-        val recorded = previousPerformance(snapshot().history, item(next))?.savedTargets.orEmpty()
+        val remaining = dao.sets().filter { it.itemId == itemId && it.completedAt == null }.sortedBy { it.position }
+        val workout = dao.workouts().first { it.id == original.workoutId }
+        val history = snapshot().history.filter { it.row.journalDate <= workout.journalDate }
+        val recorded = previousPerformance(history, item(next))?.savedTargets.orEmpty()
         if (remaining.isEmpty()) addRecordedSets(next, recorded)
         remaining.forEachIndexed { index, target ->
             val last = recorded.getOrNull(index)
-            val reps = last?.reps ?: target.suggestedReps
+            val reps = last?.reps ?: target.suggestedReps.takeIf { inheritSuggestedReps }
             dao.put(
                 SessionSet(
                     itemId = next,
@@ -725,7 +729,6 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         }.toMutableList()
         ordered.add(ordered.indexOfFirst { it.id == itemId } + 1, item(next))
         ordered.forEachIndexed { i, row -> dao.put(row.copy(position = i)) }
-        val workout = dao.workouts().first { it.id == original.workoutId }
         dao.put(workout.copy(currentItemId = next))
         changed(original.workoutId)
         next
@@ -747,7 +750,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
         } else {
             requireNotNull(dao.exercises().find { it.id == exerciseId && !it.archived })
         }
-        val id = useAlternative(itemId, chosen.id, requireCurrent = true)
+        val id = useAlternative(itemId, chosen.id, requireCurrent = true, inheritSuggestedReps = selection.target == null)
         dao.put(ProgramExerciseLink(selection.exerciseId, chosen.id))
         dao.put(item(id).copy(plan = original.plan.copy(catalogExerciseId = selection.exerciseId)))
         val copied = dao.sets().filter { it.itemId == id }.sortedBy { it.position }

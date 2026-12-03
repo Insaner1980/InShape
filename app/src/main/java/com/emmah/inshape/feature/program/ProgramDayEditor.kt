@@ -1,6 +1,5 @@
 package com.emmah.inshape.feature.program
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.ProgramDayOverride
+import com.emmah.inshape.data.ProgramExerciseLink
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.NumberField
@@ -157,7 +157,7 @@ internal fun ProgramDayEditor(
             ProgramDayMovements(
                 day,
                 library,
-                vm.container.context,
+                state.programLinks,
                 draft,
                 editingId,
                 enabled = submission == null,
@@ -227,7 +227,7 @@ internal fun ProgramDayEditor(
 private fun ProgramDayMovements(
     day: ProgramDay,
     library: List<Exercise>,
-    context: Context,
+    links: List<ProgramExerciseLink>,
     draft: DayEditorDraft,
     editingId: String?,
     enabled: Boolean,
@@ -235,12 +235,13 @@ private fun ProgramDayMovements(
     onTarget: (ProgramSlot, TargetInput) -> Unit,
     onRemove: (Int, ProgramSlot) -> Unit
 ) {
+    val context = LocalContext.current
     day.exercises.forEachIndexed { index, slot ->
         key(slot.exerciseId) {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                 val name = slot.name.exerciseDisplayName(context)
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                val basis = slot.measurementBasis(library)
+                val basis = slot.measurementBasis(library, links, context)
                 Text(slotPrescription(slot, basis))
                 if (basis != MeasurementBasis.Time) {
                     TextButton(onClick = { onEdit(slot) }, enabled = enabled) {
@@ -281,7 +282,7 @@ internal fun slotPrescription(
     slot: ProgramSlot,
     basis: MeasurementBasis? = null,
     load: String? = slot.preparedLoad,
-    reps: String = slot.target.range
+    reps: String = slot.preparedReps?.toString() ?: slot.target.range
 ): String {
     if (basis == MeasurementBasis.Time) {
         return slot.preparedDurationMinutes?.let { stringResource(R.string.minute_value, it.toString()) }

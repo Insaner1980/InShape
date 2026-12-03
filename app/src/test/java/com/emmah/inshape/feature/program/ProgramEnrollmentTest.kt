@@ -37,6 +37,51 @@ class ProgramEnrollmentTest {
         }
     }
 
+    @Test fun alternativeUsesOnlyItsOwnRepetitionsFromWorkoutsUpToTheEditedDay() = runBlocking {
+        withProgramRepository { repo, catalog ->
+            val program = catalog.programs.single()
+            val crunch = program.sessions.single().exercises.single { it.exerciseId == "machine_crunch" }.copy(preparedReps = 15)
+            val day = program.sessions.single().withExercises(listOf(crunch))
+            val alternative = crunch.alternatives.single()
+            val exercise = Exercise(name = alternative.name)
+            repo.saveExercise(exercise)
+            for ((date, reps) in listOf("2026-11-10" to "8", "2026-11-20" to "12")) {
+                val past = repo.createPastWorkout(date, exercise.name)
+                val item = repo.addExercise(past, exercise.id)
+                val set = repo.snapshot().sets.firstOrNull { it.itemId == item }?.id ?: repo.addSet(item)
+                repo.saveSetDraft(set, reps = reps)
+                repo.setSetCompleted(set, true)
+                repo.finishWorkout(past, WorkoutTiming(clearTimes = true))
+            }
+            val choices = mapOf(crunch.exerciseId to null)
+            repo.enrollProgram(catalog.schemaVersion, program.copy(sessions = listOf(day)), choices)
+            val visit =
+                ProgramVisit(
+                    requireNotNull(repo.snapshot().programEnrollment),
+                    day,
+                    day.mode,
+                    choices = choices,
+                    sequence = program.sequence
+                )
+            for (chosen in listOf(null, exercise.id)) {
+                val workout = repo.startWorkout(StartSource.Program(visit))
+                val active = requireNotNull(repo.snapshot().active)
+                repo.db.journal().put(active.row.copy(journalDate = "2026-11-15"))
+                val original = active.items.single()
+                assertEquals(15, original.sets.first().suggestedReps)
+                val replacement = repo.useProgramAlternative(original.row.id, crunch, alternative, chosen)
+                val sets = repo.snapshot().sets.filter { it.itemId == replacement }.sortedBy { it.position }
+                assertEquals(2, sets.size)
+                assertTrue(sets.all { it.plannedReps?.let { range -> range.min == 6 && range.max == 10 && range.perSide } == true })
+                val expected = chosen?.let { 8 }
+                assertEquals(expected, sets.first().suggestedReps)
+                assertEquals(expected?.toString().orEmpty(), sets.first().rawReps)
+                assertNull(sets.last().suggestedReps)
+                repo.discardActiveWorkout(workout)
+            }
+        }
+    }
+
     @Test fun durationMovementStartsWithItsPreparedMinutesAndNoRecordedWork() = runBlocking {
         withProgramRepository { repo, catalog ->
             val program = catalog.programs.single()

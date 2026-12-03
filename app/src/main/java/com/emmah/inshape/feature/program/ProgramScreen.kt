@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
+import com.emmah.inshape.data.ProgramExerciseLink
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.DisclosureRow
 import com.emmah.inshape.ui.components.DisplayHeading
@@ -110,6 +111,7 @@ internal fun ProgramScreen(
     program: TrainingProgram?,
     enrolled: Boolean,
     exercises: List<Exercise>,
+    links: List<ProgramExerciseLink>,
     onUse: () -> Unit,
     onRestart: () -> Unit,
     onEdit: (String) -> Unit,
@@ -150,7 +152,7 @@ internal fun ProgramScreen(
                         ListRow(
                             name,
                             Modifier.clickable(onClickLabel = guideLabel) { onGuide(day.id, slot.exerciseId) },
-                            subtitle = slotPrescription(slot, slot.measurementBasis(exercises)),
+                            subtitle = slotPrescription(slot, slot.measurementBasis(exercises, links, LocalContext.current)),
                             details = {
                                 Text(stringResource(R.string.view_movement_guide), style = MaterialTheme.typography.labelLarge)
                             },

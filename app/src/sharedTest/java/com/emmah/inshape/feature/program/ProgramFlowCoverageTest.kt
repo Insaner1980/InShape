@@ -60,7 +60,6 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
         val app = createContainer()
         val catalog = app.programs
         val program = catalog.archivedPrograms.first()
-        val replacement = catalog.programs.single()
         val day = program.sessions.first()
         runBlocking {
             app.storageReady.await()
@@ -80,7 +79,7 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
         restoration.emulateSavedInstanceStateRestore()
         awaitWrite { headingNodes.fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(program.name, useUnmergedTree = true).assertDoesNotExist()
-        assertEquals(replacement.id, snapshot().programEnrollment?.programId)
+        assertEquals(program.id, snapshot().programEnrollment?.programId)
 
         runBlocking {
             val row = checkNotNull(app.repository.snapshot().active).row

@@ -73,3 +73,15 @@ internal val journalMigration5To6 = object : Migration(5, 6) {
         db.execSQL("DROP TABLE AssistantMemory")
     }
 }
+
+// Apply the catalog switch only to installed journals during upgrade. A later backup restore keeps its enrollment.
+internal val journalMigration6To7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE ProgramEnrollment SET id = ?, programId = 'rauhallinen-aloitus', baselineDate = date('now', 'localtime'), " +
+                "phaseWeek = 1, nextDayIndex = 0 WHERE catalogVersion = 1 " +
+                "AND programId IN ('tasapainoinen-perusohjelma', 'kolme-lyhytta-kokovartaloa')",
+            arrayOf(newId())
+        )
+    }
+}

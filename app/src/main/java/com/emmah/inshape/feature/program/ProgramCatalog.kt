@@ -19,7 +19,7 @@ data class ProgramCatalog(
     val programs: List<TrainingProgram>,
     val archivedPrograms: List<TrainingProgram> = emptyList()
 ) {
-    fun program(id: String): TrainingProgram? = programs.find { it.id == id }
+    fun program(id: String): TrainingProgram? = programs.find { it.id == id } ?: archivedPrograms.find { it.id == id }
 
     fun personalProgram(programId: String, overrides: List<ProgramDayOverride>): TrainingProgram? {
         val base = program(programId) ?: return null
@@ -30,8 +30,7 @@ data class ProgramCatalog(
     val movementSlots: List<ProgramSlot>
         get() = (programs + archivedPrograms).flatMap { it.sessions }.flatMap { it.exercises }
 
-    fun session(programId: String, dayKey: String): ProgramDay? =
-        (program(programId) ?: archivedPrograms.find { it.id == programId })?.sessions?.find { it.id == dayKey }
+    fun session(programId: String, dayKey: String): ProgramDay? = program(programId)?.sessions?.find { it.id == dayKey }
 
     fun guideName(key: String): String? {
         val slots = movementSlots.asSequence()

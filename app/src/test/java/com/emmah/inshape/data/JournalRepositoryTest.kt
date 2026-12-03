@@ -42,13 +42,13 @@ class JournalRepositoryTest {
     @Test fun gymExercisesAreSelectableAndKeepExistingRecordsAcrossRefreshes() = runBlocking {
         val catalog = packagedCatalog()
         val retired = catalog.archivedPrograms.last()
-        db.journal().put(ProgramEnrollment(programId = retired.id, catalogVersion = 1, baselineDate = "2026-11-10", nextDayIndex = 2))
+        val savedEnrollment = ProgramEnrollment(programId = retired.id, catalogVersion = 1, baselineDate = "2026-11-10", nextDayIndex = 2)
+        db.journal().put(savedEnrollment)
         val saved = Exercise(name = "dippipunnerruslaite", notes = "Oma säätö")
         repo.saveExercise(saved)
         repo.ensureLibraryDefaults(catalog)
         val enrollment = requireNotNull(repo.snapshot().programEnrollment)
-        assertEquals(catalog.programs.single().id, enrollment.programId)
-        assertEquals(0, enrollment.nextDayIndex)
+        assertEquals(savedEnrollment, enrollment)
         val library = repo.snapshot().exercises
         assertEquals(saved, library.single { it.name.equals(saved.name, ignoreCase = true) })
         val hips = library.filter { it.name in setOf("Reiden lähennys", "Reiden loitonnus") }
@@ -80,7 +80,7 @@ class JournalRepositoryTest {
         val day = program.sessions.single()
         val press = day.exercises.single { it.exerciseId == "machine_chest_press" }
         val kept = gymExercises.single { it.name == "Rintaprässi" }
-        val old = Exercise(name = "Rintapunnerrus laitteessa")
+        val old = Exercise(name = "Rintapunnerrus laitteessa", equipmentId = kept.equipmentId)
         val dao = db.journal()
         dao.put(old)
         dao.put(kept)
@@ -113,6 +113,31 @@ class JournalRepositoryTest {
         val merged = dao.programDayOverrides().single().day
         assertEquals(listOf(local), merged.exercises)
         assertEquals(listOf(local.exerciseId), merged.miniExerciseIds)
+    }
+
+    @Test fun chestPressesOnDifferentMachinesKeepSeparateHistoryAndProgramLinks() = runBlocking {
+        val catalog = packagedCatalog()
+        val kept = gymExercises.single { it.name == "Rintaprässi" }
+        val old = Exercise(name = "Rintapunnerrus laitteessa")
+        val dao = db.journal()
+        dao.put(kept)
+        dao.put(old)
+        val link = ProgramExerciseLink("machine_chest_press", old.id)
+        dao.put(link)
+        val workout = repo.startWorkout(StartSource.Empty)
+        val item = repo.addExercise(workout, old.id)
+        val set = repo.addSet(item)
+        repo.saveSetDraft(set, "25", "10")
+        repo.setSetCompleted(set, true)
+        val before = dao.items().single()
+        val saved = dao.sets().single()
+
+        repeat(2) { repo.ensureLibraryDefaults(catalog) }
+
+        assertEquals(old, dao.exercises().single { it.id == old.id })
+        assertEquals(before, dao.items().single())
+        assertEquals(saved, dao.sets().single())
+        assertEquals(listOf(link), dao.programLinks())
     }
 
     @Test fun personalProgramRenamePreservesHistoryAndEditedMovements() = runBlocking {

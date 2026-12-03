@@ -33,6 +33,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.emmah.inshape.R
+import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.DisclosureRow
 import com.emmah.inshape.ui.components.DisplayHeading
@@ -46,6 +47,7 @@ import com.emmah.inshape.ui.theme.Dimens
 import com.emmah.inshape.ui.theme.InShapeShapes
 import com.emmah.inshape.ui.theme.InShapeTheme
 import com.emmah.inshape.ui.theme.InShapeType
+import com.emmah.inshape.ui.theme.formatDuration
 import com.emmah.inshape.ui.theme.hasArtworkColumns
 
 @Composable
@@ -75,12 +77,7 @@ private fun ProgramListRow(program: TrainingProgram, onProgram: (String) -> Unit
         val showArt = featured && hasArtworkColumns() && artWidth >= Dimens.pickerThumbnail
         ListRow(
             program.name,
-            subtitle = stringResource(
-                R.string.program_frequency,
-                program.allowedWeeklySessions.joinToString("–"),
-                program.estimatedSessionMinutes.min,
-                program.estimatedSessionMinutes.max
-            ),
+            subtitle = programFrequency(program),
             onClick = { onProgram(program.id) },
             titleStyle = InShapeType.featuredRow,
             trailing = if (showArt) {
@@ -101,10 +98,18 @@ private fun ProgramListRow(program: TrainingProgram, onProgram: (String) -> Unit
 }
 
 @Composable
+private fun programFrequency(program: TrainingProgram): String {
+    val (min, max) = program.estimatedSessionMinutes
+    val duration = if (min == max) formatDuration(min * 60L) else stringResource(R.string.program_minutes_range, min, max)
+    return stringResource(R.string.program_frequency, program.allowedWeeklySessions.joinToString("–"), duration)
+}
+
+@Composable
 internal fun ProgramScreen(
     catalog: ProgramCatalog,
     program: TrainingProgram?,
     enrolled: Boolean,
+    exercises: List<Exercise>,
     onUse: () -> Unit,
     onRestart: () -> Unit,
     onEdit: (String) -> Unit,
@@ -130,12 +135,7 @@ internal fun ProgramScreen(
         }
         DisplayHeading(program.name)
         Text(
-            stringResource(
-                R.string.program_frequency,
-                program.allowedWeeklySessions.joinToString("–"),
-                program.estimatedSessionMinutes.min,
-                program.estimatedSessionMinutes.max
-            ),
+            programFrequency(program),
             style = MaterialTheme.typography.bodyMedium,
             color = InShapeTheme.colors.textSecondary
         )
@@ -150,7 +150,7 @@ internal fun ProgramScreen(
                         ListRow(
                             name,
                             Modifier.clickable(onClickLabel = guideLabel) { onGuide(day.id, slot.exerciseId) },
-                            subtitle = slotPrescription(slot),
+                            subtitle = slotPrescription(slot, slot.measurementBasis(exercises)),
                             details = {
                                 Text(stringResource(R.string.view_movement_guide), style = MaterialTheme.typography.labelLarge)
                             },
@@ -233,7 +233,7 @@ internal fun ProgramGuideScreen(catalog: ProgramCatalog, key: String, slot: Prog
                     }
             )
             if (slot == null) {
-                catalog.programs.flatMap { it.sessions }.flatMap { it.exercises }
+                catalog.movementSlots
                     .filter { it.exerciseId == key }.map { it.instruction }.filter(String::isNotBlank)
                     .distinct().forEach { Text(it) }
             } else {

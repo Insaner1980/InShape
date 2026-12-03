@@ -3,9 +3,11 @@ package com.emmah.inshape.reminders
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
+import com.emmah.inshape.R
 import com.emmah.inshape.data.Preferences
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
@@ -53,7 +55,11 @@ class ReminderReconcileTest {
             val next = alarms.scheduledAlarms.single()
             assertEquals(monday.plusWeeks(1).plusHours(1).toInstant().toEpochMilli(), next.triggerAtMs)
             assertNotEquals(scheduled.operation, next.operation)
-            assertEquals(41, notifications.activeNotifications.single().id)
+            val delivered = notifications.activeNotifications.single()
+            assertEquals(41, delivered.id)
+            assertEquals(R.drawable.ic_stat_workout, delivered.notification.smallIcon.resId)
+            assertEquals(context.getString(R.string.reminder_title), delivered.notification.extras.getString(Notification.EXTRA_TITLE))
+            assertEquals(context.getString(R.string.reminder_text), delivered.notification.extras.getString(Notification.EXTRA_TEXT))
         } finally {
             initial.cancel()
         }

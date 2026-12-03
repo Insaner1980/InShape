@@ -25,6 +25,7 @@ class EquipmentArtworkTest {
             "Seated row" to R.drawable.art_exercises_machine_row,
             "Low cable row" to R.drawable.art_exercises_seated_row,
             "Chest press" to R.drawable.art_exercises_chest_press,
+            "Rintaprässi 2" to R.drawable.art_exercises_chest_press_2,
             "Seated leg curl" to R.drawable.art_exercises_leg_extension_curl,
             "Jalkaprässi" to R.drawable.art_exercises_leg_press,
             "Upright bike" to R.drawable.art_exercises_stationary_bike,
@@ -67,7 +68,7 @@ class EquipmentArtworkTest {
             "Hip flexor stretch" to R.drawable.art_exercises_stretch_mat,
             "Dumbbell and resistance band" to R.drawable.art_exercises_exercise_equipment
         )
-        assertEquals(43, aliases.values.toSet().size)
+        assertEquals(44, aliases.values.toSet().size)
         aliases.forEach { (alias, id) -> assertEquals(alias, id, equipmentArtwork("", alias)?.drawable) }
     }
 
@@ -99,7 +100,10 @@ class EquipmentArtworkTest {
     @Test fun gymPhotosMatchTheFinnishEquipmentAndExerciseNames() {
         val names = mapOf(
             "Juoksumatto" to R.drawable.art_exercises_treadmill,
+            "Crosstrainer" to R.drawable.art_exercises_elliptical,
             "Pystypunnerruslaite" to R.drawable.art_exercises_shoulder_press,
+            "Rintaprässi" to R.drawable.art_exercises_chest_press,
+            "Rintaprässi 2" to R.drawable.art_exercises_chest_press_2,
             "Dippipunnerruslaite" to R.drawable.art_exercises_triceps_press,
             "Alataljalaite" to R.drawable.art_exercises_seated_row,
             "Polven ojennus istuen" to R.drawable.art_exercises_leg_extension_curl,
@@ -118,7 +122,7 @@ class EquipmentArtworkTest {
 
     @Test fun renamedExercisesKeepTheirArtworkForBothNames() {
         assertEquals("Kuntopyörä", ui(R.string.exercise_warm_up_bike))
-        assertEquals("Rintapunnerrus laitteessa", ui(R.string.exercise_chest_press))
+        assertEquals("Rintaprässi", ui(R.string.exercise_chest_press))
         assertEquals("Alasveto kuminauhalla", ui(R.string.exercise_band_pulldown))
         assertEquals("Oma paino", ui(R.string.category_bodyweight))
         val aliases = mapOf(

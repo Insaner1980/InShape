@@ -21,11 +21,13 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
+import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.ProgramDayOverride
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.feature.library.exerciseDisplayName
@@ -154,6 +156,7 @@ internal fun ProgramDayEditor(
             }
             ProgramDayMovements(
                 day,
+                library,
                 vm.container.context,
                 draft,
                 editingId,
@@ -223,6 +226,7 @@ internal fun ProgramDayEditor(
 @Composable
 private fun ProgramDayMovements(
     day: ProgramDay,
+    library: List<Exercise>,
     context: Context,
     draft: DayEditorDraft,
     editingId: String?,
@@ -236,9 +240,12 @@ private fun ProgramDayMovements(
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                 val name = slot.name.exerciseDisplayName(context)
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                Text(slotPrescription(slot))
-                TextButton(onClick = { onEdit(slot) }, enabled = enabled) {
-                    Text(stringResource(R.string.edit_sets))
+                val basis = slot.measurementBasis(library)
+                Text(slotPrescription(slot, basis))
+                if (basis != MeasurementBasis.Time) {
+                    TextButton(onClick = { onEdit(slot) }, enabled = enabled) {
+                        Text(stringResource(R.string.edit_sets))
+                    }
                 }
                 val input = draft.input(day, slot)
                 if (slot.exerciseId == editingId) {
@@ -270,8 +277,21 @@ private fun DiscardProgramChanges(onDiscard: () -> Unit, onContinue: () -> Unit)
 }
 
 @Composable
-internal fun slotPrescription(slot: ProgramSlot): String = stringResource(
-    if (slot.target.perSide) R.string.program_slot_per_side else R.string.program_slot,
-    slot.sets,
-    slot.target.range
-)
+internal fun slotPrescription(
+    slot: ProgramSlot,
+    basis: MeasurementBasis? = null,
+    load: String? = slot.preparedLoad,
+    reps: String = slot.target.range
+): String {
+    if (basis == MeasurementBasis.Time) {
+        return slot.preparedDurationMinutes?.let { stringResource(R.string.minute_value, it.toString()) }
+            ?: stringResource(R.string.duration)
+    }
+    val sets = stringResource(
+        if (slot.target.perSide) R.string.program_slot_per_side else R.string.program_slot,
+        slot.sets,
+        reps
+    )
+    if (load.isNullOrBlank() || basis == null || basis == MeasurementBasis.Bodyweight) return sets
+    return stringResource(R.string.set_summary_with_load, sets, basis.formatValue(LocalContext.current, load))
+}

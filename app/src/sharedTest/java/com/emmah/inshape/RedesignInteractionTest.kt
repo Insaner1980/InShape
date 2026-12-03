@@ -22,6 +22,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -63,7 +64,10 @@ class RedesignInteractionTest : RedesignInteractionFixture() {
         compose.onNodeWithText(ui(R.string.empty_workout)).assertExists()
         compose.onNode(hasText("Liikkuvuutta kotona") and hasClickAction())
             .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
-        compose.waitUntil(10_000) { snapshot().active?.row?.title == "Liikkuvuutta kotona" }
+        awaitWrite {
+            snapshot().active?.row?.title == "Liikkuvuutta kotona" &&
+                compose.onAllNodesWithTag("active-workout-card").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("active-workout-card").assertExists()
         compose.onNodeWithText(ui(R.string.finish_and_save_workout)).assertDoesNotExist()
     }

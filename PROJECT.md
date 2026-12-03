@@ -10,7 +10,7 @@ This document describes the Android implementation and the verification evidence
 
 ## Product and boundaries
 
-InShape is a personal workout journal that runs offline for manual logging, program browsing and local music. The normal launcher opens the device's own journal. Library includes three Finnish eight-week program templates and 19 bundled WebP movement guides. Today resumes the active workout first and offers the next enrolled program day or a free workout. Settings exposes appearance, reminders, the launcher widget, Health Connect, backup and export.
+InShape is a personal workout journal that runs offline for manual logging, program browsing and local music. The normal launcher opens the device's own journal. Library includes the editable Finnish program Emman treeni and 19 bundled WebP movement guides. Today resumes the active workout first and offers the next enrolled program day or a free workout. Settings exposes appearance, reminders, the launcher widget, Health Connect, backup and export.
 
 Journal data lives in Room and original photo files. Android automatic backup and app-data transfer are disabled. [Main manifest](app/src/main/AndroidManifest.xml), [data extraction rules](app/src/main/res/xml/data_extraction_rules.xml)
 

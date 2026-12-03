@@ -26,7 +26,7 @@ internal fun RecordedExercisePicker(
     val catalog = vm.container.programs
     val templates = remember(catalog, data.exercises, data.programLinks, context) {
         val library = data.exercises.filterNot { it.archived }
-        val slots = catalog.programs.flatMap { it.sessions }.flatMap { it.exercises }
+        val slots = catalog.movementSlots
         val names = library.mapTo(mutableSetOf()) { it.name.lowercase() }
         val linked = data.programLinks.filter { link ->
             library.any { it.id == link.exerciseId }

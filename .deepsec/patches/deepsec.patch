@@ -1,7 +1,25 @@
 diff --git a/dist/cli.mjs b/dist/cli.mjs
 --- a/dist/cli.mjs
 +++ b/dist/cli.mjs
-@@ -66556,6 +66556,9 @@
+@@ -37210,15 +37210,7 @@
+ // ../../node_modules/.pnpm/ws@8.21.0/node_modules/ws/wrapper.mjs
+-var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server, wrapper_default;
++var wrapper_default;
+ var init_wrapper = __esm({
+   "../../node_modules/.pnpm/ws@8.21.0/node_modules/ws/wrapper.mjs"() {
+-    import_stream = __toESM(require_stream(), 1);
+-    import_extension = __toESM(require_extension(), 1);
+-    import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
+-    import_receiver = __toESM(require_receiver(), 1);
+-    import_sender = __toESM(require_sender(), 1);
+-    import_subprotocol = __toESM(require_subprotocol(), 1);
+-    import_websocket = __toESM(require_websocket(), 1);
+-    import_websocket_server = __toESM(require_websocket_server(), 1);
+-    wrapper_default = import_websocket.default;
++    wrapper_default = __topLevelCreateRequire(require.resolve("ink"))("ws");
+   }
+ });
+@@ -66556,6 +66548,9 @@
          }
          const _stat = fs3.statSync(path5.join(root, relPath));
          const hash = crypto3.createHash("sha256").update(content).digest("hex");
@@ -11,7 +29,7 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
          record.lastScannedAt = (/* @__PURE__ */ new Date()).toISOString();
          record.lastScannedRunId = runId;
          record.fileHash = hash;
-@@ -69027,6 +69030,17 @@
+@@ -69027,6 +69022,17 @@
    }
  }
  var CODEX_ENV_ALLOWLIST = /* @__PURE__ */ new Set([
@@ -29,7 +47,7 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
    // Shell + locale
    "PATH",
    "HOME",
-@@ -69067,7 +69081,7 @@
+@@ -69067,7 +69073,7 @@
    const env3 = {};
    for (const [k2, v2] of Object.entries(process.env)) {
      if (typeof v2 !== "string") continue;
@@ -38,7 +56,7 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
        env3[k2] = v2;
      }
    }
-@@ -69095,6 +69109,10 @@
+@@ -69095,6 +69101,10 @@
    return haveApiToken ? null : findCodexSubscriptionAuth();
  }
  function buildCodexInvocation(requestedCyberAccessProgram) {
@@ -49,7 +67,7 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
    const subscriptionHome = findCodexSubscriptionHome();
    const codexHome = makeCodexHome();
    if (subscriptionHome) {
-@@ -69112,6 +69130,7 @@
+@@ -69112,6 +69122,7 @@
      if (!process.env.RUST_LOG) extras.RUST_LOG = "info";
    }
    const pluginLockdown = {
@@ -57,7 +75,7 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
      features: {
        plugins: false,
        remote_plugin: false
-@@ -79700,6 +79719,7 @@ async function revalidateCommand(opts) {
+@@ -79700,6 +79711,7 @@ async function revalidateCommand(opts) {
    if (result.revalidated === 0 && !opts.force) {
      console.log(
        `  ${DIM}Tip: pass ${RESET}${BOLD}--force${RESET}${DIM} to revalidate findings again (e.g. after fixes).${RESET}`
@@ -65,3 +83,29 @@ diff --git a/dist/cli.mjs b/dist/cli.mjs
    }
 +  await exportCommand({ projectId, format: "md-dir", out: "./findings" });
  }
+@@ -83908,13 +83920,14 @@
+ async function extractTarballLocally(tarPath, destDir, onSkip) {
++  const { list, extract } = await import("tar");
+   const violations = [];
+   const entryPaths = [];
+   const oversized = /* @__PURE__ */ new Map();
+   let fileCount = 0;
+   let totalUncompressed = 0;
+-  await Ct({
++  await list({
+     file: tarPath,
+     strict: true,
+-    onentry: (entry) => {
++    onEntry: (entry) => {
+       if (entry.type === "Directory") return;
+       if (entry.type !== "File") {
+         violations.push(`"${entry.path}" has type ${entry.type}`);
+@@ -83970,7 +83983,7 @@
+   const recordPaths = entryPaths.filter(isFileRecordPath);
+   await withExtractLock(destDir, async () => {
+     const hostSnapshot = snapshotFileRecords(destDir, recordPaths);
+-    await So({
++    await extract({
+       file: tarPath,
+       cwd: destDir,
+       filter: (entryPath) => !oversized.has(entryPath.replace(/^\.\//, ""))

@@ -15,7 +15,7 @@ internal fun String.exerciseDisplayName(context: Context): String = when (lowerc
     "warm-up bike" -> context.getString(R.string.exercise_warm_up_bike)
     "leg press" -> context.getString(R.string.exercise_leg_press)
     "seated row" -> context.getString(R.string.exercise_seated_row)
-    "chest press" -> context.getString(R.string.exercise_chest_press)
+    "chest press", "rintapunnerrus laitteessa" -> context.getString(R.string.exercise_chest_press)
     "lat pulldown" -> context.getString(R.string.exercise_lat_pulldown)
     "pulldown machine" -> context.getString(R.string.exercise_lat_pulldown)
     "leg curl", "reiden koukistus istuen" -> context.getString(R.string.exercise_leg_curl)

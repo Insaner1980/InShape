@@ -44,7 +44,7 @@ class JournalViewModel(val container: AppContainer) : ViewModel() {
     val snapshot = refreshes.flatMapLatest {
         flow {
             container.storageReady.await()
-            repository.ensureGymExercises()
+            repository.ensureLibraryDefaults(container.programs)
             emitAll(repository.changes)
         }.onEach { readFailure.value = null }
             .catch { error ->

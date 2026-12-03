@@ -85,8 +85,14 @@ class JournalWorkoutCompletionTest {
             val before = requireNotNull(repo.snapshot().workout(id))
             assertNull(before.items.single().row.quickCompletedAt)
             val edit = RecordedWorkoutEdit(
-                before.row.title, before.row.journalDate, before.row.note, null,
-                listOf(RecordedSetEdit(set, item, removed = remove, undone = !remove)), emptyMap(), emptyList(), emptySet()
+                before.row.title,
+                before.row.journalDate,
+                before.row.note,
+                null,
+                listOf(RecordedSetEdit(set, item, removed = remove, undone = !remove)),
+                emptyMap(),
+                emptyList(),
+                emptySet()
             )
             repo.saveRecordedWorkout(id, before.row.revision, edit)
             val saved = requireNotNull(repo.snapshot().workout(id))

@@ -95,20 +95,27 @@ internal fun ProgramMovementPicker(
         return
     }
     BackHandler(onBack = onBack)
-    val options = listOf("" to all, "library" to libraryTitle) + catalog.programs.map { it.id to it.name }
+    val catalogLabel = stringResource(R.string.catalog_exercises)
+    val options = listOf("" to all, "library" to libraryTitle, "catalog" to catalogLabel)
+    val selectedSource = options.firstOrNull { it.first == source } ?: options.first()
+    val catalogSlots = remember(catalog) { catalog.movementSlots.distinctBy { it.exerciseId } }
     val text = query.trim()
-    val occupied = remember(day, links) { occupiedMovementIds(day.exercises.map { it.exerciseId }.toSet(), links) }
+    val chestPress = library.firstOrNull { it.name.equals("Rintaprässi", ignoreCase = true) }
+    val occupied = remember(day, links, chestPress) {
+        val chestPressLink = chestPress?.let { ProgramExerciseLink("machine_chest_press", it.id) }
+        occupiedMovementIds(day.exercises.map { it.exerciseId }.toSet(), links + listOfNotNull(chestPressLink))
+    }
     val allowCreation = text.isNotEmpty() &&
         library.none { it.name.exerciseDisplayName(context).equals(text, true) } &&
-        catalog.programs.none { program -> program.sessions.any { session -> session.exercises.any { it.name.equals(text, true) } } }
+        catalogSlots.none { it.name.equals(text, true) }
     Page(topBar = { PushedHeader(onBack, title = stringResource(R.string.add_exercise)) }) {
         TextField(query, stringResource(R.string.search_exercises), { query = it }, singleLine = true)
-        EditorChoice(stringResource(R.string.editor_source), options.first { it.first == source }.second, options) { source = it }
+        EditorChoice(stringResource(R.string.editor_source), selectedSource.second, options) { source = it }
         if (allowCreation) {
             OutlineButton(stringResource(R.string.editor_create_named, text), { newName = text }, Modifier.fillMaxWidth())
         }
         var hasMatches = false
-        if (source.isEmpty() || source == "library") {
+        if (selectedSource.first != "catalog") {
             for (exercise in library) {
                 val displayName = exercise.name.exerciseDisplayName(context)
                 if (exercise.matchesExerciseSearch(context, text)) {
@@ -119,16 +126,11 @@ internal fun ProgramMovementPicker(
                 }
             }
         }
-        for (program in catalog.programs.filter { source.isEmpty() || it.id == source }) {
-            for (session in program.sessions) {
-                for (slot in session.exercises.filter { it.name.contains(text, true) }) {
-                    hasMatches = true
-                    PickerResult(
-                        slot.name,
-                        program.name + "\n" + session.name + "\n" + slotPrescription(slot),
-                        slot.exerciseId !in occupied
-                    ) { onAdd(slot, null) }
-                }
+        if (selectedSource.first != "library") {
+            for (slot in catalogSlots.filter { it.name.contains(text, true) }) {
+                if (selectedSource.first.isEmpty() && slot.exerciseId == "machine_chest_press" && chestPress != null) continue
+                hasMatches = true
+                PickerResult(slot.name, slotPrescription(slot), slot.exerciseId !in occupied) { onAdd(slot, null) }
             }
         }
         if (!hasMatches && !allowCreation) Text(stringResource(R.string.no_matching_exercises))

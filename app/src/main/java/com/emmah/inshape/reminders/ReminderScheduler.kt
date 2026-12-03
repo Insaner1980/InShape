@@ -136,7 +136,7 @@ class ReminderScheduler(private val context: Context) {
         try {
             notifications.notify(
                 41,
-                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher)
+                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_workout)
                     .setContentTitle(
                         context.getString(R.string.reminder_title)
                     ).setContentText(context.getString(R.string.reminder_text))

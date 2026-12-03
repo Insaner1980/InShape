@@ -13,10 +13,13 @@ private fun gymExercise(name: String, equipment: String = name, timed: Boolean =
 
 internal val gymExercises = listOf(
     gymExercise("Juoksumatto", timed = true),
+    gymExercise("Crosstrainer", timed = true),
     gymExercise("Dippipunnerruslaite"),
     gymExercise("Vartalon kiertolaite"),
     gymExercise("Reiden lähennys", "Reiden lähennys ja loitonnus"),
     gymExercise("Reiden loitonnus", "Reiden lähennys ja loitonnus"),
     gymExercise("Pystypunnerrus laitteessa", "Pystypunnerruslaite"),
-    gymExercise("Alataljasoutu", "Alataljalaite")
+    gymExercise("Alataljasoutu", "Alataljalaite"),
+    gymExercise("Rintaprässi"),
+    gymExercise("Rintaprässi 2")
 )

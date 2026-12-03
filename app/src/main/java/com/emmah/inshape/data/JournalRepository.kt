@@ -5,7 +5,9 @@ import androidx.room.withTransaction
 import com.emmah.inshape.R
 import com.emmah.inshape.feature.program.ProgramCatalog
 import com.emmah.inshape.feature.program.ProgramDay
+import com.emmah.inshape.feature.program.ProgramSlot
 import com.emmah.inshape.feature.program.ProgramVisit
+import com.emmah.inshape.feature.program.ProgramVisitMode
 import com.emmah.inshape.feature.program.localExerciseId
 import com.emmah.inshape.health.HealthSharing
 import com.emmah.inshape.ui.UiException
@@ -21,6 +23,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+private const val LEGACY_CHEST_PRESS_NAME = "Rintapunnerrus laitteessa"
+private const val CHEST_PRESS_NAME = "Rintaprässi"
+private const val CHEST_PRESS_CATALOG_ID = "machine_chest_press"
 
 // One transaction coordinator owns the journal aggregate and its related writes.
 @Suppress("LargeClass", "TooManyFunctions")
@@ -107,11 +113,110 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             dao.deleteDraft(draftId)
             exercise.id
         }
-    internal suspend fun ensureGymExercises() = db.withTransaction {
+    internal suspend fun ensureLibraryDefaults(catalog: ProgramCatalog) = db.withTransaction {
+        updatePersonalWorkoutTitles(catalog)
+        val enrolled = dao.programEnrollment()
+        if (enrolled?.catalogVersion == catalog.schemaVersion && catalog.archivedPrograms.any { it.id == enrolled.programId }) {
+            dao.put(
+                ProgramEnrollment(
+                    programId = catalog.programs.single().id,
+                    catalogVersion = catalog.schemaVersion,
+                    baselineDate = LocalDate.now(clock).toString()
+                )
+            )
+        }
+        mergeLegacyChestPress()
         val saved = dao.exercises()
         for (exercise in gymExercises) {
             if (saved.none { it.id == exercise.id || it.name.trim().equals(exercise.name, ignoreCase = true) }) {
                 dao.put(exercise)
+            }
+        }
+    }
+
+    private suspend fun mergeLegacyChestPress() {
+        val exercises = dao.exercises()
+        val old = exercises.filter { !it.archived && it.name.equals(LEGACY_CHEST_PRESS_NAME, ignoreCase = true) }
+        val kept = exercises.firstOrNull { !it.archived && it.name.equals(CHEST_PRESS_NAME, ignoreCase = true) }
+            ?: old.firstOrNull()?.copy(name = CHEST_PRESS_NAME)?.also { dao.put(it) }
+        val duplicates = old.filter { it.id != kept?.id }
+        val removedIds = duplicates.map { it.id }.toSet()
+        if (kept != null && duplicates.isNotEmpty()) {
+            mergeChestPressRecords(kept, duplicates, removedIds)
+        }
+        mergeChestPressProgramDays(kept?.id, removedIds)
+    }
+
+    private suspend fun mergeChestPressRecords(kept: Exercise, duplicates: List<Exercise>, removedIds: Set<String>) {
+        for (item in dao.items().filter { it.exerciseId in removedIds }) {
+            dao.put(item.copy(exerciseId = kept.id, equipmentId = kept.equipmentId, name = kept.name))
+        }
+        for (item in dao.routineItems().filter { it.exerciseId in removedIds }) dao.put(item.copy(exerciseId = kept.id))
+        for (photo in dao.photos().filter { it.exerciseId in removedIds }) dao.put(photo.copy(exerciseId = kept.id))
+        if (!kept.favorite && duplicates.any { it.favorite }) dao.put(kept.copy(favorite = true))
+        for (link in dao.programLinks().filter { it.exerciseId in removedIds }) dao.put(link.copy(exerciseId = kept.id))
+        for (duplicate in duplicates) {
+            dao.deleteExerciseLinks(duplicate.id)
+            dao.put(duplicate.copy(archived = true))
+        }
+        for (exercise in dao.exercises().filter { it.alternatives.any(removedIds::contains) }) {
+            val updated = exercise.alternatives.map { if (it in removedIds) kept.id else it }
+            dao.put(exercise.copy(alternatives = updated.distinct().filter { it != exercise.id }))
+        }
+    }
+
+    private suspend fun mergeChestPressProgramDays(keptId: String?, removedIds: Set<String>) {
+        val keptSlotKey = keptId?.let { "local_$it" }
+        for (record in dao.programDayOverrides()) {
+            val slots = record.day.exercises.map { slot ->
+                updateChestPressSlot(slot, keptId, keptSlotKey, removedIds)
+            }
+            val localPress = slots.firstOrNull { it.exerciseId == keptSlotKey }
+            val catalogPress = slots.firstOrNull { it.exerciseId == CHEST_PRESS_CATALOG_ID }
+            val duplicate = catalogPress?.takeIf {
+                localPress != null && (it.preferredExerciseId == null || it.preferredExerciseId == keptId)
+            }
+            val merged = slots.filterNot { it == duplicate }.distinctBy { it.exerciseId }
+            if (merged != record.day.exercises) {
+                val keys = record.day.exercises.zip(slots).associate { (before, after) ->
+                    before.exerciseId to if (after == duplicate) requireNotNull(localPress).exerciseId else after.exerciseId
+                }
+                val mini = record.day.miniExerciseIds.map { keys.getValue(it) }.distinct()
+                dao.put(record.copy(day = record.day.copy(miniExerciseIds = mini, exercises = merged)))
+            }
+        }
+    }
+
+    private fun updateChestPressSlot(slot: ProgramSlot, keptId: String?, keptSlotKey: String?, removedIds: Set<String>): ProgramSlot =
+        slot.copy(
+            exerciseId = keptSlotKey?.takeIf { slot.localExerciseId in removedIds } ?: slot.exerciseId,
+            name = if (slot.name.equals(LEGACY_CHEST_PRESS_NAME, ignoreCase = true)) CHEST_PRESS_NAME else slot.name,
+            preferredExerciseId = if (slot.preferredExerciseId in removedIds) keptId else slot.preferredExerciseId,
+            alternatives = slot.alternatives.map { alt ->
+                if (alt.exerciseId == CHEST_PRESS_CATALOG_ID && alt.name == LEGACY_CHEST_PRESS_NAME) {
+                    alt.copy(name = CHEST_PRESS_NAME, label = alt.label.replace(LEGACY_CHEST_PRESS_NAME, CHEST_PRESS_NAME))
+                } else {
+                    alt
+                }
+            }
+        )
+
+    private suspend fun updatePersonalWorkoutTitles(catalog: ProgramCatalog) {
+        val programId = "rauhallinen-aloitus"
+        val dayId = "A"
+        val currentName = catalog.program(programId)?.sessions?.find { it.id == dayId }?.name ?: return
+        val oldName = "Koko vartalo laitteilla"
+        if (currentName == oldName) return
+        for (workout in dao.workoutsWithTitle(oldName)) {
+            val source = workout.program ?: continue
+            if (source.programId == programId && source.day == dayId && source.catalogVersion == catalog.schemaVersion) {
+                dao.put(workout.copy(title = currentName))
+            }
+        }
+        for (record in dao.programDayOverrides()) {
+            val matchesProgramDay = record.programId == programId && record.dayId == dayId && record.catalogVersion == catalog.schemaVersion
+            if (matchesProgramDay && record.day.name == oldName) {
+                dao.put(record.copy(day = record.day.copy(name = currentName)))
             }
         }
     }
@@ -328,15 +433,15 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             program = program
         )
         dao.insertWorkout(row)
-        if (routine != null) addRoutineItems(row.id, data.routineItems.filter { it.routineId == routine.id })
-        if (visit != null) addProgramItems(row.id, visit)
+        if (routine != null) addRoutineItems(row.id, data.routineItems.filter { it.routineId == routine.id }, data.history)
+        if (visit != null) addProgramItems(row.id, visit, data.history)
         copyWorkoutItems(repeated, row)
         val latest = dao.workouts().first { it.id == row.id }
         dao.put(latest.copy(currentItemId = dao.items().firstOrNull { it.workoutId == row.id }?.id))
         row.id
     }
 
-    private suspend fun addRoutineItems(workoutId: String, plans: List<RoutineItem>) {
+    private suspend fun addRoutineItems(workoutId: String, plans: List<RoutineItem>, history: List<Workout>) {
         plans.sortedBy { it.position }.forEach { plan ->
             val itemId = addExercise(workoutId, plan.exerciseId, allowArchived = true)
             val item = dao.items().first { it.id == itemId }
@@ -348,30 +453,37 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                     plan = plan.plan
                 )
             )
+            val recorded = if (plan.mode == "SETS") previousPerformance(history, item)?.savedTargets.orEmpty() else emptyList()
+            if (plan.sets.isEmpty()) addRecordedSets(itemId, recorded)
             plan.sets.forEachIndexed { index, target ->
+                val last = recorded.getOrNull(index)
+                val load = target.load ?: last?.load
+                val reps = target.reps ?: last?.reps
                 dao.put(
                     SessionSet(
                         itemId = itemId,
                         position = index,
-                        suggestedLoad = target.load,
-                        suggestedReps = target.reps,
+                        suggestedLoad = load,
+                        suggestedReps = reps,
                         plannedReps = target.plannedReps,
-                        rawLoad = target.load ?: "",
-                        rawReps = target.reps?.toString() ?: ""
+                        rawLoad = load.orEmpty(),
+                        rawReps = reps?.toString().orEmpty()
                     )
                 )
             }
         }
     }
 
-    private suspend fun addProgramItems(workoutId: String, visit: ProgramVisit) {
+    private suspend fun addProgramItems(workoutId: String, visit: ProgramVisit, history: List<Workout>) {
         val slots = visit.slots
         val links = resolveProgramChoices(slots, visit.choices)
         slots.forEach { slot ->
             val itemId = addExercise(workoutId, links.getValue(slot.exerciseId), allowArchived = false)
+            val item = item(itemId)
             dao.put(
-                item(itemId).copy(
+                item.copy(
                     note = slot.instruction,
+                    targetDurationSeconds = if (item.mode == "DURATION") slot.preparedDurationMinutes?.times(60L) else null,
                     plan = ExercisePlan(
                         restSeconds = slot.restSeconds,
                         catalogExerciseId = slot.exerciseId,
@@ -382,19 +494,38 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                     )
                 )
             )
-            repeat(visit.setCount(slot.sets)) { index ->
-                dao.put(
-                    SessionSet(
-                        itemId = itemId,
-                        position = index,
-                        suggestedLoad = slot.preparedLoad,
-                        suggestedReps = slot.preparedReps,
-                        rawLoad = slot.preparedLoad.orEmpty(),
-                        rawReps = slot.preparedReps?.toString().orEmpty(),
-                        plannedReps = PlannedReps(slot.target.min, slot.target.max, slot.target.perSide)
-                    )
-                )
+            if (item.mode != "DURATION") addProgramSets(item, slot, visit, history)
+        }
+    }
+
+    private suspend fun addProgramSets(item: SessionItem, slot: ProgramSlot, visit: ProgramVisit, history: List<Workout>) {
+        val previous = previousPerformance(history, item)
+        val recorded = previous?.savedTargets.orEmpty()
+        val oldSlot = previous?.row?.plan?.sourceSlot
+        val previousMode = history.firstOrNull { it.row.id == previous?.row?.workoutId }?.row?.program?.mode
+        val sameMode = previousMode == null || previousMode == visit.mode.name
+        val sameSetCount = oldSlot == null || oldSlot.sets == slot.sets
+        val useRecordedCount = sameMode && sameSetCount && recorded.isNotEmpty()
+        val count = if (useRecordedCount && visit.mode == ProgramVisitMode.STANDARD) recorded.size else visit.setCount(slot.sets)
+        repeat(count) { index ->
+            val last = recorded.getOrNull(index)
+            val load = if (slot.preparedLoad != oldSlot?.preparedLoad) slot.preparedLoad else last?.load ?: slot.preparedLoad
+            val reps = if (slot.preparedReps != oldSlot?.preparedReps || (oldSlot != null && slot.target != oldSlot.target)) {
+                slot.preparedReps
+            } else {
+                last?.reps ?: slot.preparedReps
             }
+            dao.put(
+                SessionSet(
+                    itemId = item.id,
+                    position = index,
+                    suggestedLoad = load,
+                    suggestedReps = reps,
+                    rawLoad = load.orEmpty(),
+                    rawReps = reps?.toString().orEmpty(),
+                    plannedReps = PlannedReps(slot.target.min, slot.target.max, slot.target.perSide)
+                )
+            )
         }
     }
 
@@ -413,13 +544,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             dao.put(item)
             old.sets.forEachIndexed { index, set ->
                 val load = if (set.completedAt != null) set.load else set.suggestedLoad
-                val reps = if (set.plannedReps != null) {
-                    null
-                } else if (set.completedAt != null) {
-                    set.reps
-                } else {
-                    set.suggestedReps
-                }
+                val reps = if (set.completedAt != null) set.reps else set.suggestedReps
                 dao.put(
                     SessionSet(
                         itemId = item.id,
@@ -437,7 +562,43 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
     }
 
     suspend fun addExercise(workoutId: String, exerciseId: String): String = db.withTransaction {
-        addExercise(workoutId, exerciseId, allowArchived = false)
+        val itemId = addExercise(workoutId, exerciseId, allowArchived = false)
+        val item = item(itemId)
+        if (item.mode == "SETS") {
+            val data = snapshot()
+            val date = data.workouts.first { it.id == workoutId }.journalDate
+            val previous = previousPerformance(data.history.filter { it.row.journalDate <= date }, item)
+            addRecordedSets(itemId, previous?.savedTargets.orEmpty())
+        }
+        itemId
+    }
+
+    private fun previousPerformance(history: List<Workout>, item: SessionItem): WorkoutItem? =
+        history.asSequence().flatMap { it.items.asReversed() }.firstOrNull {
+            it.row.exerciseId == item.exerciseId && it.row.equipmentId == item.equipmentId &&
+                it.row.basis == item.basis && it.row.mode == "SETS" && it.sets.any { set -> set.completedAt != null }
+        }
+
+    private val WorkoutItem.savedTargets: List<SetTarget>
+        get() = sets.mapNotNull { set ->
+            val load = set.load ?: set.suggestedLoad?.takeIf { (!set.loadEntered && set.completedAt == null) || set.rawLoad.isNotBlank() }
+            val reps = set.reps ?: set.suggestedReps?.takeIf { (!set.repsEntered && set.completedAt == null) || set.rawReps.isNotBlank() }
+            if (load == null && reps == null && set.plannedReps == null) null else SetTarget(load, reps)
+        }
+
+    private suspend fun addRecordedSets(itemId: String, sets: List<SetTarget>) {
+        sets.forEachIndexed { index, set ->
+            dao.put(
+                SessionSet(
+                    itemId = itemId,
+                    position = index,
+                    suggestedLoad = set.load,
+                    suggestedReps = set.reps,
+                    rawLoad = set.load.orEmpty(),
+                    rawReps = set.reps?.toString().orEmpty()
+                )
+            )
+        }
     }
 
     private suspend fun addExercise(workoutId: String, exerciseId: String, allowArchived: Boolean): String {
@@ -533,7 +694,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             requireUi(workout.row.activeKey == 1 && current?.row?.id == itemId, R.string.replacement_changed)
         }
         requireUi(original.exerciseId != exerciseId, R.string.choose_different_exercise)
-        val next = addExercise(original.workoutId, exerciseId)
+        val next = addExercise(original.workoutId, exerciseId, allowArchived = false)
         dao.put(original.copy(disposition = "SKIPPED"))
         dao.put(
             item(next).copy(
@@ -541,8 +702,23 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
                 plan = original.plan?.copy(catalogExerciseId = null)
             )
         )
-        dao.sets().filter { it.itemId == itemId && it.completedAt == null }.forEachIndexed { index, target ->
-            dao.put(SessionSet(itemId = next, position = index, suggestedReps = target.suggestedReps, plannedReps = target.plannedReps))
+        val remaining = dao.sets().filter { it.itemId == itemId && it.completedAt == null }
+        val recorded = previousPerformance(snapshot().history, item(next))?.savedTargets.orEmpty()
+        if (remaining.isEmpty()) addRecordedSets(next, recorded)
+        remaining.forEachIndexed { index, target ->
+            val last = recorded.getOrNull(index)
+            val reps = last?.reps ?: target.suggestedReps
+            dao.put(
+                SessionSet(
+                    itemId = next,
+                    position = index,
+                    suggestedLoad = last?.load,
+                    rawLoad = last?.load.orEmpty(),
+                    suggestedReps = reps,
+                    rawReps = reps?.toString().orEmpty(),
+                    plannedReps = target.plannedReps
+                )
+            )
         }
         val ordered = dao.items().filter {
             it.workoutId == original.workoutId && it.id != next
@@ -586,7 +762,7 @@ class JournalRepository(val db: JournalDatabase, val clock: Clock, private val c
             val remaining = minOf(prescribed, copied.size)
             copied.forEach { dao.deleteSet(it.id) }
             repeat(remaining) { index ->
-                dao.put(SessionSet(itemId = id, position = index, plannedReps = PlannedReps(override.min, override.max, override.perSide)))
+                dao.put(copied[index].copy(plannedReps = PlannedReps(override.min, override.max, override.perSide)))
             }
         }
         changed(original.workoutId)

@@ -50,18 +50,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ProgramFlowCoverageTest : RedesignInteractionFixture() {
-    @Test fun firstProgramEnrollsInOneTapOnANarrowScreen() = verifyOneTapEnrollment(0, 320, 1f)
+    @Test fun firstProgramEnrollsInOneTapOnANarrowScreen() = verifyOneTapEnrollment(320, 1f)
 
-    @Test fun secondProgramEnrollsInOneTapWithLargeText() = verifyOneTapEnrollment(1, 390, 2f)
+    @Test fun personalProgramEnrollsInOneTapWithLargeText() = verifyOneTapEnrollment(390, 2f)
 
-    @Test fun thirdProgramEnrollsInOneTapOnANarrowScreenWithLargeText() = verifyOneTapEnrollment(2, 320, 2f)
+    @Test fun personalProgramEnrollsInOneTapOnANarrowScreenWithLargeText() = verifyOneTapEnrollment(320, 2f)
 
     @Test fun restoresHeadingAndUsesSavedTitle() {
         val app = createContainer()
         val catalog = app.programs
-        val (program, replacement) = catalog.programs
+        val program = catalog.archivedPrograms.first()
+        val replacement = catalog.programs.single()
         val day = program.sessions.first()
-        val replacementDay = replacement.sessions.first()
         runBlocking {
             app.storageReady.await()
             val repository = app.repository
@@ -71,14 +71,6 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
             val choices = initial.programLinks.associate { it.catalogExerciseId to it.exerciseId }
             repository.startWorkout(
                 StartSource.Program(ProgramVisit(enrollment, day, day.mode, choices = choices, sequence = program.sequence))
-            )
-            repository.enrollProgram(
-                catalog.schemaVersion,
-                replacement,
-                replacementDay.exercises.associate {
-                    it.exerciseId to null
-                },
-                expectedEnrollment = enrollment
             )
         }
         val restoration = StateRestorationTester(compose)
@@ -100,9 +92,9 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
         compose.onNodeWithText("Oma treeni", useUnmergedTree = true).assertExists()
     }
 
-    @Test fun libraryShowsTheSelectedProgramOnceAboveTheOtherProgramsAndRoutines() {
+    @Test fun libraryShowsOnlyThePersonalProgramAboveRoutines() {
         val app = createContainer()
-        val (first, second) = app.programs.programs
+        val first = app.programs.programs.single()
         compose.setContent { ProgramTestViewport(390, 1f) { AppNavigation(app) } }
         val library = compose.onNode(hasText(ui(R.string.library)) and hasClickAction())
         awaitWrite { compose.onAllNodesWithText(ui(R.string.start_workout)).fetchSemanticsNodes().isNotEmpty() }
@@ -121,10 +113,8 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
         click(first.name)
         compose.onNodeWithText(ui(R.string.review_program_workout)).assertExists()
         compose.onNodeWithContentDescription(ui(R.string.back)).performClick()
-        click(second.name)
+        app.programs.archivedPrograms.forEach { compose.onNodeWithText(it.name).assertDoesNotExist() }
         assertEquals(first.id, snapshot().programEnrollment?.programId)
-        click(ui(R.string.use_program))
-        awaitWrite { snapshot().programEnrollment?.programId == second.id }
         assertNull(snapshot().active)
     }
 
@@ -146,15 +136,15 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
         compose.onNodeWithText(ui(R.string.other_routine)).assertDoesNotExist()
     }
 
-    private fun verifyOneTapEnrollment(index: Int, width: Int, fontScale: Float) {
+    private fun verifyOneTapEnrollment(width: Int, fontScale: Float) {
         val app = createContainer()
-        val program = app.programs.programs[index]
+        val program = app.programs.programs.single()
         val day = program.sessions.first { it.id == program.sequence.first() }
         enrollFromLibrary(app, program.name, width, fontScale)
         val state = snapshot()
         assertEquals(program.id, state.programEnrollment?.programId)
-        compose.onNodeWithText(day.name).assertExists()
-        compose.onNodeWithText(program.name).assertDoesNotExist()
+        compose.onNodeWithText("Emman treeni").assertExists()
+        compose.onNodeWithText("Koko vartalo laitteilla").assertDoesNotExist()
         assertEquals(day.exercises.map { it.exerciseId }.toSet(), state.programLinks.map { it.catalogExerciseId }.toSet())
         assertNull(state.active)
         click(ui(R.string.start_workout))
@@ -163,8 +153,8 @@ class ProgramFlowCoverageTest : RedesignInteractionFixture() {
                 compose.onAllNodesWithTag("active-workout-card").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("active-workout-card").assertExists()
-        compose.onNodeWithText(program.name, useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText(day.name, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Emman treeni", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Koko vartalo laitteilla", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText(ui(R.string.finish)).assertDoesNotExist()
     }
 

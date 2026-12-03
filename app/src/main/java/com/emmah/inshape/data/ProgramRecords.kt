@@ -53,6 +53,7 @@ internal fun ProgramSlot.validate(exerciseIds: Set<String>) {
     )
     require(preparedLoad == null || parseDecimalInput(preparedLoad) is NumericInputResult.Valid)
     require(preparedReps == null || preparedReps > 0)
+    require(preparedDurationMinutes == null || preparedDurationMinutes > 0)
     require(preferredExerciseId == null || preferredExerciseId in exerciseIds)
     require(alternatives.distinctBy { it.exerciseId }.size == alternatives.size)
     alternatives.forEach { it.validate(exerciseId, exerciseIds) }

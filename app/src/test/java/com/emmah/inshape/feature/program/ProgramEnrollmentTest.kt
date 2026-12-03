@@ -25,6 +25,44 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ProgramEnrollmentTest {
+    private suspend fun withProgramRepository(test: suspend (JournalRepository, ProgramCatalog) -> Unit) {
+        val context = testContext()
+        val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()
+        try {
+            val repo = JournalRepository(db, Clock.systemUTC(), context)
+            val catalog = context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { ProgramCatalog.read(it.readText()) }
+            test(repo, catalog)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun durationMovementStartsWithItsPreparedMinutesAndNoRecordedWork() = runBlocking {
+        withProgramRepository { repo, catalog ->
+            val program = catalog.programs.single()
+            val exercise = Exercise(name = "Crosstrainer", basis = "duration")
+            val slot = personalProgramSlot(exercise, 1, ProgramReps(1, 1, false)).copy(preparedDurationMinutes = 3)
+            val day = program.sessions.single().withExercises(listOf(slot))
+            repo.saveProgramDays(catalog, program.id, listOf(day), emptyList(), listOf(exercise))
+            val saved = repo.snapshot().programDayOverrides.single()
+            val choices = mapOf(slot.exerciseId to exercise.id)
+            repo.enrollProgram(catalog.schemaVersion, program.copy(sessions = listOf(saved.day)), choices, expectedOverride = saved)
+            val visit = ProgramVisit(
+                requireNotNull(repo.snapshot().programEnrollment),
+                saved.day,
+                day.mode,
+                choices = choices,
+                sequence = program.sequence,
+                expectedOverride = saved
+            )
+            val id = repo.startWorkout(StartSource.Program(visit))
+            val item = requireNotNull(repo.snapshot().workout(id)).items.single()
+            assertEquals(180L, item.row.targetDurationSeconds)
+            assertTrue(item.sets.isEmpty())
+            assertTrue(!item.hasPerformedWork)
+        }
+    }
+
     @Test fun aThirtyMinuteProgramVisitCountsWithoutConsumingTheScheduledDay() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()
@@ -59,8 +97,9 @@ class ProgramEnrollmentTest {
         val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()
         try {
             val repo = JournalRepository(db, Clock.systemUTC(), testContext())
-            val catalog = ProgramCatalog.read(context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { it.readText() })
-            val program = catalog.programs.first { it.sessions.size >= 2 }
+            val packaged = ProgramCatalog.read(context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { it.readText() })
+            val program = packaged.archivedPrograms.first { it.sessions.size >= 2 }
+            val catalog = packaged.copy(programs = listOf(program))
             val first = program.sessions.first { it.id == program.sequence.first() }
             val second = program.sessions.first { it.id != first.id }
             val copied = catalog.programs.flatMap { it.sessions }.flatMap { it.exercises }.first { it.alternatives.isNotEmpty() }
@@ -118,13 +157,57 @@ class ProgramEnrollmentTest {
         }
     }
 
+    @Test fun savedSetsBecomeEditableDefaultsForProgramAndFreeWorkouts() = runBlocking {
+        withProgramRepository { repo, catalog ->
+            val program = catalog.programs.single()
+            val day = program.sessions.single()
+            val exercise = Exercise(name = day.exercises.first().name)
+            repo.saveExercise(exercise)
+            val free = repo.startWorkout(StartSource.Empty)
+            val item = repo.addExercise(free, exercise.id)
+            val values = listOf("20" to "10", "20" to "10", "25" to "8")
+            for ((load, reps) in values) {
+                val set = repo.addSet(item)
+                repo.saveSetDraft(set, load, reps)
+                repo.setSetCompleted(set, true)
+            }
+            repo.finishWorkout(free, WorkoutTiming(clearTimes = true))
+
+            val selection = day.exercises.associate { slot ->
+                slot.exerciseId to exercise.id.takeIf { slot == day.exercises.first() }
+            }
+            repo.enrollProgram(catalog.schemaVersion, program, selection)
+            val state = repo.snapshot()
+            val choices = state.programLinks.associate { it.catalogExerciseId to it.exerciseId }
+            val visit = ProgramVisit(requireNotNull(state.programEnrollment), day, day.mode, choices = choices, sequence = program.sequence)
+            val workout = repo.startWorkout(StartSource.Program(visit))
+            val sets = requireNotNull(repo.snapshot().active).items.first().sets
+            assertEquals(values, sets.map { it.rawLoad to it.rawReps })
+            assertTrue(sets.all { it.completedAt == null && it.load == null && it.reps == null })
+            repo.saveSetDraft(sets.last().id, "27.5", "9")
+            repo.setSetCompleted(sets.last().id, true)
+            repo.finishWorkout(workout, WorkoutTiming(clearTimes = true))
+
+            val next = repo.startWorkout(StartSource.Empty)
+            repo.addExercise(next, exercise.id)
+            val nextItem = requireNotNull(repo.snapshot().active).items.single()
+            assertEquals(values.take(2) + ("27.5" to "9"), nextItem.sets.map { it.rawLoad to it.rawReps })
+            assertTrue(nextItem.completedSets.isEmpty())
+            val otherMachine = Exercise(name = exercise.name)
+            repo.saveExercise(otherMachine)
+            val otherItem = repo.addExercise(next, otherMachine.id)
+            assertTrue(requireNotNull(repo.snapshot().active).items.single { it.row.id == otherItem }.sets.isEmpty())
+            assertEquals(values, requireNotNull(repo.snapshot().workout(free)).items.single().sets.map { it.rawLoad to it.rawReps })
+        }
+    }
+
     @Test fun performedMiniAdvancesOnceAndAFreeVisitDoesNotConsumeADay() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, JournalDatabase::class.java).build()
         try {
             val repo = JournalRepository(db, Clock.fixed(Instant.parse("2026-11-20T12:00:00Z"), ZoneOffset.UTC), testContext())
             val catalog = ProgramCatalog.read(context.assets.open("programs/beginner_fi_v1.json").bufferedReader().use { it.readText() })
-            val program = catalog.programs.last()
+            val program = catalog.archivedPrograms.last()
             val first = program.sessions.first()
             repo.enrollProgram(catalog.schemaVersion, program, first.exercises.associate { it.exerciseId to null })
             val enrollment = requireNotNull(repo.snapshot().programEnrollment)

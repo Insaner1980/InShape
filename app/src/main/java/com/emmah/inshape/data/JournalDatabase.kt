@@ -28,7 +28,7 @@ import androidx.room.Upsert
         ProgramExerciseLink::class,
         ProgramDayOverride::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(JournalConverters::class, ProgramConverters::class)
@@ -61,6 +61,9 @@ interface JournalDao {
 
     @Upsert suspend fun put(value: ProgramExerciseLink)
 
+    @Query("DELETE FROM ProgramExerciseLink WHERE exerciseId = :id")
+    suspend fun deleteExerciseLinks(id: String)
+
     @Query("DELETE FROM ProgramEnrollment")
     suspend fun clearProgramEnrollment()
 
@@ -81,6 +84,9 @@ interface JournalDao {
 
     @Query("SELECT * FROM WorkoutEntity ORDER BY journalDate DESC, createdAt DESC")
     suspend fun workouts(): List<WorkoutEntity>
+
+    @Query("SELECT * FROM WorkoutEntity WHERE title = :title")
+    suspend fun workoutsWithTitle(title: String): List<WorkoutEntity>
 
     @Query("SELECT * FROM SessionItem ORDER BY position")
     suspend fun items(): List<SessionItem>

@@ -115,7 +115,7 @@ class RestoreRecoveryTest {
         val program = source.programs.programs.first()
         val day = program.sessions.first().let { it.copy(exercises = it.exercises.reversed()) }
         source.database.journal().put(ProgramDayOverride(source.programs.schemaVersion, program.id, day.id, day))
-        val otherProgram = target.programs.programs.last()
+        val otherProgram = target.programs.archivedPrograms.last()
         val otherDay = otherProgram.sessions.last()
         target.database.journal().put(ProgramDayOverride(target.programs.schemaVersion, otherProgram.id, otherDay.id, otherDay))
         val archive = File(scratch, "journal.inshape-backup")

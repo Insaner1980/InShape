@@ -161,12 +161,24 @@ class ProgramDayEditorCoverageTest : RedesignInteractionFixture() {
         }
     }
 
+    @Test fun pickerShowsOneChestPressAcrossLibraryAndCatalog() {
+        val catalog = createContainer().programs
+        val day = catalog.programs.single().sessions.single()
+        val press = Exercise(name = "Rintaprässi")
+        compose.setContent {
+            TestViewport(320, 2f) {
+                InShapeTheme { ProgramMovementPicker(catalog, emptyList(), listOf(press), day, {}) { _, _ -> } }
+            }
+        }
+        enter(ui(R.string.search_exercises), "Rinta")
+        compose.onNode(hasText(press.name) and hasClickAction()).assertIsNotEnabled()
+        compose.onNodeWithText("Rintapunnerrus laitteessa").assertDoesNotExist()
+    }
+
     @Test fun pickerCopiesTheCatalogPrescriptionWithoutCreatingAnExercise() {
         val catalog = createContainer().programs
         val day = catalog.programs.first().withSingleDayMovement().sessions.single()
-        val otherProgram = catalog.programs[1]
-        val otherDay = otherProgram.sessions.first()
-        val slot = otherDay.exercises.first { it.exerciseId != day.exercises.single().exerciseId }
+        val slot = catalog.movementSlots.first { it.exerciseId == "dead_bug" }
         var added: Pair<ProgramSlot, Exercise?>? = null
         compose.setContent {
             InShapeTheme {
@@ -177,10 +189,10 @@ class ProgramDayEditorCoverageTest : RedesignInteractionFixture() {
         }
 
         click(ui(R.string.all))
-        compose.onNode(hasText(otherProgram.name) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
+        compose.onNode(hasText(ui(R.string.catalog_exercises)) and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
         enter(ui(R.string.search_exercises), slot.name)
         compose.onNode(
-            hasText(slot.name) and hasText(otherDay.name, substring = true) and hasClickAction()
+            hasText(slot.name) and !hasSetTextAction() and hasClickAction()
         ).performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(slot to null, added)

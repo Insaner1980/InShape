@@ -16,9 +16,10 @@ data class ProgramCatalog(
     val scheduling: ProgramScheduling,
     val safety: String,
     val sources: List<ProgramReference>,
-    val programs: List<TrainingProgram>
+    val programs: List<TrainingProgram>,
+    val archivedPrograms: List<TrainingProgram> = emptyList()
 ) {
-    fun program(id: String): TrainingProgram? = programs.find { it.id == id }
+    fun program(id: String): TrainingProgram? = programs.find { it.id == id } ?: archivedPrograms.find { it.id == id }
 
     fun personalProgram(programId: String, overrides: List<ProgramDayOverride>): TrainingProgram? {
         val base = program(programId) ?: return null
@@ -26,10 +27,13 @@ data class ProgramCatalog(
         return if (days.isEmpty()) base else base.copy(sessions = base.sessions.map { days[it.id]?.day ?: it })
     }
 
+    val movementSlots: List<ProgramSlot>
+        get() = (programs + archivedPrograms).flatMap { it.sessions }.flatMap { it.exercises }
+
     fun session(programId: String, dayKey: String): ProgramDay? = program(programId)?.sessions?.find { it.id == dayKey }
 
     fun guideName(key: String): String? {
-        val slots = programs.asSequence().flatMap { it.sessions }.flatMap { it.exercises }
+        val slots = movementSlots.asSequence()
         return slots.firstOrNull { it.exerciseId == key }?.name
             ?: slots.flatMap { it.alternatives }.firstOrNull { it.exerciseId == key }?.name
     }
@@ -86,7 +90,8 @@ data class ProgramSlot(
     val instruction: String,
     val preparedLoad: String? = null,
     val preparedReps: Int? = null,
-    val preferredExerciseId: String? = null
+    val preferredExerciseId: String? = null,
+    val preparedDurationMinutes: Int? = null
 ) {
     internal fun matchesExerciseName(savedName: String): Boolean {
         val formerName = when (exerciseId) {

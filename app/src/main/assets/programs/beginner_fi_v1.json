@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "title": "Kolme aloittelijan kuntosaliohjelmaa",
+  "title": "Emman treeni",
   "notice": "Nämä ovat koottuja, alkuperäisiä ohjelmapohjia, eivät yksittäisen lähteen ohjelmien kopioita tai lääketieteellisiä yksilöohjeita.",
   "language": "fi",
   "warmup": {
@@ -69,17 +69,17 @@
   "programs": [
     {
       "id": "rauhallinen-aloitus",
-      "name": "Rauhallinen aloitus",
+      "name": "Emman treeni",
       "tagline": "Sama helppo kokovartalotreeni laitteilla",
       "description": "Yksinkertainen vaihtoehto pitkän tauon jälkeen. Tavoitteena on oppia laitteet ja rakentaa rutiini.",
       "recommendedWeeklySessions": 2,
       "allowedWeeklySessions": [
-        1,
-        2
+        2,
+        3
       ],
       "estimatedSessionMinutes": {
-        "min": 30,
-        "max": 40
+        "min": 75,
+        "max": 75
       },
       "durationWeeks": 8,
       "type": "kokovartalo",
@@ -128,7 +128,7 @@
       "sessions": [
         {
           "id": "A",
-          "name": "Koko vartalo laitteilla",
+          "name": "Emman treeni",
           "exercises": [
             {
               "exerciseId": "leg_press",
@@ -154,7 +154,7 @@
             },
             {
               "exerciseId": "machine_chest_press",
-              "name": "Rintapunnerrus laitteessa",
+              "name": "Rintaprässi",
               "equipment": "laite",
               "sets": 2,
               "target": {
@@ -293,7 +293,9 @@
           ]
         }
       ]
-    },
+    }
+  ],
+  "archivedPrograms": [
     {
       "id": "tasapainoinen-perusohjelma",
       "name": "Tasapainoinen perusohjelma",
@@ -381,7 +383,7 @@
             },
             {
               "exerciseId": "machine_chest_press",
-              "name": "Rintapunnerrus laitteessa",
+              "name": "Rintaprässi",
               "equipment": "laite",
               "sets": 2,
               "target": {
@@ -618,7 +620,7 @@
             },
             {
               "exerciseId": "machine_chest_press",
-              "name": "Rintapunnerrus laitteessa",
+              "name": "Rintaprässi",
               "equipment": "laite",
               "sets": 2,
               "target": {
@@ -764,7 +766,7 @@
             },
             {
               "exerciseId": "machine_chest_press",
-              "name": "Rintapunnerrus laitteessa",
+              "name": "Rintaprässi",
               "equipment": "laite",
               "sets": 2,
               "target": {
@@ -944,8 +946,8 @@
               "alternatives": [
                 {
                   "exerciseId": "machine_chest_press",
-                  "name": "Rintapunnerrus laitteessa",
-                  "label": "Rintapunnerrus laitteessa, jos pystypunnerrus ei sovi"
+                  "name": "Rintaprässi",
+                  "label": "Rintaprässi, jos pystypunnerrus ei sovi"
                 }
               ],
               "instruction": ""
@@ -1036,7 +1038,7 @@
             },
             {
               "exerciseId": "machine_chest_press",
-              "name": "Rintapunnerrus laitteessa",
+              "name": "Rintaprässi",
               "equipment": "laite",
               "sets": 2,
               "target": {

@@ -57,6 +57,7 @@ private val catalog = buildMap {
         "Seated chest press",
         "Rintaprässi"
     )
+    add(R.drawable.art_exercises_chest_press_2, Strength, "Rintaprässi 2")
     add(
         R.drawable.art_exercises_leg_extension_curl,
         Strength,

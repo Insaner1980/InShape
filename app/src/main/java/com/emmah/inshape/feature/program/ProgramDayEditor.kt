@@ -1,6 +1,5 @@
 package com.emmah.inshape.feature.program
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,12 +20,15 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.emmah.inshape.JournalViewModel
 import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
+import com.emmah.inshape.data.MeasurementBasis
 import com.emmah.inshape.data.ProgramDayOverride
+import com.emmah.inshape.data.ProgramExerciseLink
 import com.emmah.inshape.data.newId
 import com.emmah.inshape.feature.library.exerciseDisplayName
 import com.emmah.inshape.ui.components.NumberField
@@ -154,7 +156,8 @@ internal fun ProgramDayEditor(
             }
             ProgramDayMovements(
                 day,
-                vm.container.context,
+                library,
+                state.programLinks,
                 draft,
                 editingId,
                 enabled = submission == null,
@@ -223,7 +226,8 @@ internal fun ProgramDayEditor(
 @Composable
 private fun ProgramDayMovements(
     day: ProgramDay,
-    context: Context,
+    library: List<Exercise>,
+    links: List<ProgramExerciseLink>,
     draft: DayEditorDraft,
     editingId: String?,
     enabled: Boolean,
@@ -231,14 +235,18 @@ private fun ProgramDayMovements(
     onTarget: (ProgramSlot, TargetInput) -> Unit,
     onRemove: (Int, ProgramSlot) -> Unit
 ) {
+    val context = LocalContext.current
     day.exercises.forEachIndexed { index, slot ->
         key(slot.exerciseId) {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.innerSmall)) {
                 val name = slot.name.exerciseDisplayName(context)
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                Text(slotPrescription(slot))
-                TextButton(onClick = { onEdit(slot) }, enabled = enabled) {
-                    Text(stringResource(R.string.edit_sets))
+                val basis = slot.measurementBasis(library, links, context)
+                Text(slotPrescription(slot, basis))
+                if (basis != MeasurementBasis.Time) {
+                    TextButton(onClick = { onEdit(slot) }, enabled = enabled) {
+                        Text(stringResource(R.string.edit_sets))
+                    }
                 }
                 val input = draft.input(day, slot)
                 if (slot.exerciseId == editingId) {
@@ -270,8 +278,21 @@ private fun DiscardProgramChanges(onDiscard: () -> Unit, onContinue: () -> Unit)
 }
 
 @Composable
-internal fun slotPrescription(slot: ProgramSlot): String = stringResource(
-    if (slot.target.perSide) R.string.program_slot_per_side else R.string.program_slot,
-    slot.sets,
-    slot.target.range
-)
+internal fun slotPrescription(
+    slot: ProgramSlot,
+    basis: MeasurementBasis? = null,
+    load: String? = slot.preparedLoad,
+    reps: String = slot.preparedReps?.toString() ?: slot.target.range
+): String {
+    if (basis == MeasurementBasis.Time) {
+        return slot.preparedDurationMinutes?.let { stringResource(R.string.minute_value, it.toString()) }
+            ?: stringResource(R.string.duration)
+    }
+    val sets = stringResource(
+        if (slot.target.perSide) R.string.program_slot_per_side else R.string.program_slot,
+        slot.sets,
+        reps
+    )
+    if (load.isNullOrBlank() || basis == null || basis == MeasurementBasis.Bodyweight) return sets
+    return stringResource(R.string.set_summary_with_load, sets, basis.formatValue(LocalContext.current, load))
+}

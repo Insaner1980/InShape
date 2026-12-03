@@ -14,6 +14,7 @@ import com.emmah.inshape.R
 import com.emmah.inshape.data.Exercise
 import com.emmah.inshape.data.JournalSnapshot
 import com.emmah.inshape.data.PhotoAsset
+import com.emmah.inshape.data.ProgramEnrollment
 import com.emmah.inshape.data.newId
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -159,6 +160,8 @@ class StorageRecoveryTest {
         val expectedBytes = originalFile.readBytes()
 
         val archive = ByteArrayOutputStream()
+        val enrollment = ProgramEnrollment(1, newId(), container.programs.archivedPrograms.first().id, 1, "2026-11-18", 4, 1)
+        container.database.journal().put(enrollment)
         val destination = Uri.parse("content://storage/journal-backup")
         resolver.registerOutputStream(destination, archive)
         container.backups.createBackup(destination)
@@ -177,6 +180,8 @@ class StorageRecoveryTest {
         }
 
         val restored = container.repository.snapshot()
+        container.repository.ensureLibraryDefaults(container.programs)
+        assertEquals(enrollment, container.repository.snapshot().programEnrollment)
         val restoredPhoto = restored.photos.single()
         assertEquals(exercise, restored.exercises.single())
         assertEquals(original.id, restoredPhoto.id)

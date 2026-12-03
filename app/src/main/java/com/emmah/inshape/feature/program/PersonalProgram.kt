@@ -1,11 +1,19 @@
 package com.emmah.inshape.feature.program
 
+import android.content.Context
 import com.emmah.inshape.data.Exercise
+import com.emmah.inshape.data.MeasurementBasis
+import com.emmah.inshape.data.ProgramExerciseLink
 
 internal const val MAX_PROGRAM_SETS = 100
 
 internal val ProgramSlot.localExerciseId: String?
     get() = exerciseId.takeIf { it.startsWith("local_") }?.removePrefix("local_")
+
+internal fun ProgramSlot.measurementBasis(exercises: List<Exercise>, links: List<ProgramExerciseLink>, context: Context): MeasurementBasis {
+    val id = defaultExerciseId(exercises, links, context)
+    return MeasurementBasis.fromKey(exercises.find { it.id == id }?.basis ?: defaultBasis)
+}
 
 internal fun personalProgramSlot(exercise: Exercise, sets: Int, reps: ProgramReps): ProgramSlot {
     require(exercise.name.isNotBlank() && sets in 1..MAX_PROGRAM_SETS && reps.min > 0 && reps.max >= reps.min)

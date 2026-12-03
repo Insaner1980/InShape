@@ -118,6 +118,19 @@ internal fun ProgramSetupScreen(
     fun savePreparation() {
         val selected = checkNotNull(enrollment)
         val preparedSlots = day.exercises.map { slot ->
+            if (slot.exerciseId !in loads && slot.exerciseId !in reps) return@map slot
+            val equipment = eligible.find { it.id == choices[slot.exerciseId] }
+            if (equipment?.basis == MeasurementBasis.Time.key) {
+                val minutes = loads[slot.exerciseId].orEmpty()
+                val duration = minutes.toIntOrNull()?.takeIf { it > 0 }
+                if (minutes.isNotBlank() && duration == null) {
+                    expandedSlot = slot.exerciseId
+                    invalidSlot = slot.exerciseId
+                    errorMessage = R.string.positive_whole_minutes
+                    return
+                }
+                return@map slot.copy(preparedDurationMinutes = duration, preparedLoad = null, preparedReps = null)
+            }
             val load = loads[slot.exerciseId] ?: slot.preparedLoad.orEmpty()
             val count = reps[slot.exerciseId] ?: slot.preparedReps?.toString().orEmpty()
             val values = try {
@@ -128,7 +141,7 @@ internal fun ProgramSetupScreen(
                 errorMessage = error.text
                 return
             }
-            slot.copy(preparedLoad = values.first, preparedReps = values.second)
+            slot.copy(preparedLoad = values.first, preparedReps = values.second, preparedDurationMinutes = null)
         }
         val prepared = day.copy(exercises = preparedSlots)
         val visit = ProgramVisit(selected, prepared, mode, shortSets, chosen, program.sequence, savedDay)
@@ -207,7 +220,11 @@ internal fun ProgramSetupScreen(
                         )
                     } else {
                         val basis = MeasurementBasis.fromKey(equipment?.basis ?: slot.defaultBasis)
-                        val load = loads[id] ?: slot.preparedLoad.orEmpty()
+                        val load = loads[id] ?: if (basis == MeasurementBasis.Time) {
+                            slot.preparedDurationMinutes?.toString().orEmpty()
+                        } else {
+                            slot.preparedLoad.orEmpty()
+                        }
                         val count = reps[id] ?: slot.preparedReps?.toString().orEmpty()
                         val shownSets = when (mode) {
                             ProgramVisitMode.SHORT -> shortSets
@@ -319,14 +336,10 @@ private fun PreparationMovement(
 ) {
     Column {
         DisclosureRow(name, expanded, onExpand)
-        val context = LocalContext.current
-        val target = if (load.isBlank() && reps.isBlank()) {
-            slotPrescription(slot)
+        val target = if (basis == MeasurementBasis.Time) {
+            if (load.isBlank()) stringResource(R.string.duration) else basis.formatValue(LocalContext.current, load)
         } else {
-            listOfNotNull(
-                load.takeUnless(String::isBlank)?.let { basis.formatValue(context, it) },
-                reps.takeUnless(String::isBlank)?.let { stringResource(R.string.rep_value, it) }
-            ).joinToString(", ")
+            slotPrescription(slot, basis, load, reps.ifBlank { slot.target.range })
         }
         Text(target, color = InShapeTheme.colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
         Text(equipment, Modifier.padding(bottom = Dimens.innerSmall), style = MaterialTheme.typography.bodyMedium)
@@ -336,21 +349,31 @@ private fun PreparationMovement(
                     NumberField(
                         load,
                         onLoad,
-                        stringResource(R.string.prepared_load, stringResource(basis.columnLabel)),
+                        if (basis == MeasurementBasis.Time) {
+                            stringResource(R.string.planned_minutes)
+                        } else {
+                            stringResource(R.string.prepared_load, stringResource(basis.columnLabel))
+                        },
                         Modifier.fillMaxWidth().then(
-                            if (error == R.string.invalid_load) Modifier.bringIntoViewRequester(errorField) else Modifier
+                            if (error == R.string.invalid_load || error == R.string.positive_whole_minutes) {
+                                Modifier.bringIntoViewRequester(errorField)
+                            } else {
+                                Modifier
+                            }
                         ),
-                        decimal = true
+                        decimal = basis != MeasurementBasis.Time
                     )
                 }
-                NumberField(
-                    reps,
-                    onReps,
-                    stringResource(R.string.prepared_reps, slot.target.range),
-                    Modifier.fillMaxWidth().then(
-                        if (error == R.string.invalid_reps) Modifier.bringIntoViewRequester(errorField) else Modifier
+                if (basis != MeasurementBasis.Time) {
+                    NumberField(
+                        reps,
+                        onReps,
+                        stringResource(R.string.prepared_reps, slot.target.range),
+                        Modifier.fillMaxWidth().then(
+                            if (error == R.string.invalid_reps) Modifier.bringIntoViewRequester(errorField) else Modifier
+                        )
                     )
-                )
+                }
                 if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
                 ResponsiveRow {
                     val guideLabel = stringResource(R.string.view_named_movement_guide, name)

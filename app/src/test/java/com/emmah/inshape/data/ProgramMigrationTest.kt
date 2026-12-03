@@ -57,7 +57,8 @@ class ProgramMigrationTest {
                 journalMigration2To3,
                 journalMigration3To4,
                 journalMigration4To5,
-                journalMigration5To6
+                journalMigration5To6,
+                journalMigration6To7
             ).build()
         try {
             val dao = db.journal()
@@ -96,7 +97,13 @@ class ProgramMigrationTest {
             legacy.execSQL("INSERT INTO ProgramExerciseLink VALUES('machine_chest_press', ?)", arrayOf(custom))
         }
         val db = Room.databaseBuilder(context, JournalDatabase::class.java, name)
-            .addMigrations(journalMigration2To3, journalMigration3To4, journalMigration4To5, journalMigration5To6).build()
+            .addMigrations(
+                journalMigration2To3,
+                journalMigration3To4,
+                journalMigration4To5,
+                journalMigration5To6,
+                journalMigration6To7
+            ).build()
         try {
             val dao = db.journal()
             val exercises = dao.exercises()
@@ -159,7 +166,7 @@ class ProgramMigrationTest {
             context,
             JournalDatabase::class.java,
             name
-        ).addMigrations(journalMigration4To5, journalMigration5To6).build()
+        ).addMigrations(journalMigration4To5, journalMigration5To6, journalMigration6To7).build()
         try {
             val dao = db.journal()
             val workouts = dao.workouts()
@@ -191,7 +198,11 @@ class ProgramMigrationTest {
                     "0,0,'Saved workout',1,'2026-11-20T08:00:00Z','2026-11-20T08:00:00Z',1)"
             )
         }
-        val db = Room.databaseBuilder(context, JournalDatabase::class.java, name).addMigrations(journalMigration5To6).build()
+        val db = Room.databaseBuilder(
+            context,
+            JournalDatabase::class.java,
+            name
+        ).addMigrations(journalMigration5To6, journalMigration6To7).build()
         try {
             assertEquals("Saved workout", db.journal().workouts().single().note)
             assertEquals(true, db.journal().workouts().single().timedVisit)
@@ -199,6 +210,33 @@ class ProgramMigrationTest {
                 .use { assertEquals(0, it.count) }
         } finally {
             db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun installedVersionSixSwitchesArchivedEnrollmentOnlyOnce() = runBlocking {
+        val name = "v6-${newId()}"
+        val archived = ProgramEnrollment(1, newId(), "tasapainoinen-perusohjelma", 1, "2026-11-20", 3, 1)
+        createLegacyDatabase(name, "com.emmah.inshape.data.JournalDatabase", 6) { legacy ->
+            legacy.execSQL(
+                "INSERT INTO ProgramEnrollment VALUES(1, ?, ?, 1, ?, 3, 1)",
+                arrayOf(archived.id, archived.programId, archived.baselineDate)
+            )
+        }
+        val db = Room.databaseBuilder(context, JournalDatabase::class.java, name).addMigrations(journalMigration6To7).build()
+        try {
+            val migrated = requireNotNull(db.journal().programEnrollment())
+            assertEquals("rauhallinen-aloitus", migrated.programId)
+            assertEquals(0, migrated.nextDayIndex)
+            db.journal().put(archived)
+        } finally {
+            db.close()
+        }
+        val reopened = Room.databaseBuilder(context, JournalDatabase::class.java, name).build()
+        try {
+            assertEquals(archived, reopened.journal().programEnrollment())
+        } finally {
+            reopened.close()
             context.deleteDatabase(name)
         }
     }

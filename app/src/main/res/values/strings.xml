@@ -137,6 +137,7 @@
     <string name="editor_discard_question">Hylätäänkö ohjelman muutokset?</string>
     <string name="editor_continue">Jatka muokkausta</string>
     <string name="editor_create_named">Luo liike ”%1$s”</string>
+    <string name="catalog_exercises">Valmiit liikkeet</string>
     <string name="editor_source">Liikkeen lähde</string>
     <string name="editor_day">Treenipäivä</string>
     <string name="editor_bad_targets">Tarkista sarjat ja toistoväli.</string>
@@ -635,7 +636,7 @@
     <string name="exercise_warm_up_bike">Kuntopyörä</string>
     <string name="exercise_leg_press">Jalkaprässi</string>
     <string name="exercise_seated_row">Vaakasoutu laitteessa</string>
-    <string name="exercise_chest_press">Rintapunnerrus laitteessa</string>
+    <string name="exercise_chest_press">Rintaprässi</string>
     <string name="exercise_lat_pulldown">Ylätalja</string>
     <string name="exercise_leg_curl">Polven koukistus istuen</string>
     <string name="exercise_hip_flexor_stretch">Lonkan koukistajan venytys</string>
@@ -646,8 +647,8 @@
     <string name="category_strength">Voimaharjoittelu</string>
     <string name="workout_in_progress">Treeni käynnissä</string>
     <string name="open">Avaa</string>
-    <string name="reminder_title">Hetki itsellesi</string>
-    <string name="reminder_text">Avaa InShape, kun olet valmis treenaamaan.</string>
+    <string name="reminder_title">Hetki treenille</string>
+    <string name="reminder_text">Avaa päivän näkymä, kun sinulle sopii.</string>
     <string name="review_workout_time">Tarkista treenin aika</string>
     <string name="widget_day_status">%1$s, %2$s</string>
     <string name="settings_theme_system">Järjestelmä</string>
@@ -740,7 +741,8 @@
     <string name="end_date">Päättymispäivä</string>
     <string name="playlist_save_failed">Soittolistan tallennus epäonnistui.</string>
     <string name="today_lowercase">tänään</string>
-    <string name="program_frequency">%1$s kertaa viikossa, %2$d–%3$d min</string>
+    <string name="program_frequency">%1$s kertaa viikossa, %2$s</string>
+    <string name="program_minutes_range">%1$d–%2$d min</string>
     <string name="program_warmup_advice">%1$d–%2$d min: %3$s</string>
     <string name="program_cooldown_advice">%1$d–%2$d min</string>
     <string name="category_machine">Laite</string>

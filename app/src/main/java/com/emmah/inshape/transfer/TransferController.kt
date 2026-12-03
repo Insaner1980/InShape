@@ -74,7 +74,7 @@ class TransferController(
     fun restore(backup: ValidatedBackup) = run(container.context.getString(R.string.backup_restoring)) {
         try {
             container.backups.replaceJournal(backup, backup.identity)
-            container.repository.ensureGymExercises()
+            container.repository.ensureLibraryDefaults(container.programs)
             container.context.getString(R.string.backup_restored)
         } finally {
             mutableState.value = mutableState.value.copy(backup = null)

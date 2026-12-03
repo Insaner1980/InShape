@@ -54,7 +54,8 @@ class AppContainer(
             com.emmah.inshape.data.journalMigration2To3,
             com.emmah.inshape.data.journalMigration3To4,
             com.emmah.inshape.data.journalMigration4To5,
-            com.emmah.inshape.data.journalMigration5To6
+            com.emmah.inshape.data.journalMigration5To6,
+            com.emmah.inshape.data.journalMigration6To7
         )
         .build()
     val repository = JournalRepository(database, clock, context)

@@ -43,7 +43,11 @@ class WorkoutPlanCoverageTest : RedesignInteractionFixture() {
         compose.onNodeWithTag("active-workout-card").performScrollTo().performClick()
         click(ui(R.string.add_exercise))
         click(newExercise.name)
-        awaitWrite { snapshot().active?.items?.any { it.row.exerciseId == newExercise.id } == true }
+        val updateRoutine = hasText(ui(R.string.save_changes_routine)) and hasClickAction()
+        awaitWrite {
+            snapshot().active?.items?.any { it.row.exerciseId == newExercise.id } == true &&
+                compose.onAllNodes(updateRoutine).fetchSemanticsNodes().isNotEmpty()
+        }
         click(ui(R.string.save_changes_routine))
         click(ui(R.string.cancel))
         assertFalse(routineContainsAddedExercise())

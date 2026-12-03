@@ -584,6 +584,8 @@ private fun NavGraphBuilder.programDestinations(
             container.programs,
             program,
             enrolled,
+            state.exercises.filterNot { it.archived },
+            state.programLinks,
             onUse = {
                 if (enrolled) {
                     nav.navigate("program-next/$id")

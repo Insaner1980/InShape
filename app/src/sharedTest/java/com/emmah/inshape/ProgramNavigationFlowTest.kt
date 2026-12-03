@@ -57,10 +57,10 @@ class ProgramNavigationFlowTest {
         fixture()
         ui.setContent { InShapeTheme { AppNavigation(app, initialRoute = "Library") } }
         ui.waitUntil(10_000) {
-            ui.onAllNodesWithText("Rauhallinen aloitus", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithText("Emman treeni", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         val libraryBeforeBrowsing = runBlocking { app.repository.snapshot().exercises }
-        ui.onNodeWithText("Rauhallinen aloitus", useUnmergedTree = true).performScrollTo().performClick()
+        ui.onNodeWithText("Emman treeni", useUnmergedTree = true).performScrollTo().performClick()
         ui.onNodeWithText("Jalkaprässi", useUnmergedTree = true).performScrollTo().performClick()
         val illustration = ui.onNodeWithContentDescription(ui(R.string.movement_illustration, ui(R.string.exercise_leg_press)))
         illustration.performScrollTo().assertIsDisplayed()
@@ -86,7 +86,7 @@ class ProgramNavigationFlowTest {
         clickWhenReady("Poista $removed")
         clickWhenReady(ui(R.string.add_exercise))
         enterField("Hae liikkeitä", "Dead bug")
-        val copied = hasText("Dead bug") and hasText("Tasapainoinen perusohjelma", substring = true) and hasClickAction()
+        val copied = hasText("Dead bug") and !hasSetTextAction() and hasClickAction()
         ui.onNode(copied).performScrollTo().performClick()
         clickWhenReady(ui(R.string.add_exercise))
         enterField("Hae liikkeitä", typed)
@@ -117,32 +117,25 @@ class ProgramNavigationFlowTest {
         assertEquals(6..9, sets.first().plannedReps!!.let { it.min..it.max })
     }
 
-    @Test fun todayEditorOpensScheduledDayAndDiscardsChangesAcrossDays() {
+    @Test fun todayEditorRestoresAndDiscardsPersonalProgramChanges() {
         fixture()
-        val program = app.programs.programs[1]
+        val program = app.programs.programs.single()
         val first = program.sessions.first()
-        val second = program.sessions[1]
         val personal = Exercise(name = "Oma soutuliike")
         runBlocking {
             app.repository.saveExercise(personal)
             app.repository.enrollProgram(app.programs.schemaVersion, program, first.exercises.associate { it.exerciseId to null })
             val enrollment = requireNotNull(app.repository.snapshot().programEnrollment)
-            app.database.journal().put(enrollment.copy(nextDayIndex = program.sequence.indexOf(second.id), phaseWeek = 3))
+            app.database.journal().put(enrollment.copy(phaseWeek = 3))
         }
         val restoration = StateRestorationTester(ui)
         restoration.setContent { InShapeTheme { AppNavigation(app, initialRoute = "Today") } }
-        ui.waitUntil(10_000) { ui.onAllNodesWithText(second.name).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(first.name).assertDoesNotExist()
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(first.name).fetchSemanticsNodes().isNotEmpty() }
         clickWhenReady(ui(R.string.review_program_workout))
         clickWhenReady("Muokkaa ohjelmaa")
-        clickWhenReady("Poista ${second.exercises.first().name}")
-        clickWhenReady(second.name)
-        clickWhenReady(first.name)
         clickWhenReady("Poista ${first.exercises.first().name}")
-        clickWhenReady(first.name)
-        clickWhenReady(second.name)
         restoration.emulateSavedInstanceStateRestore()
-        ui.onNodeWithText("Poista ${second.exercises.first().name}").assertDoesNotExist()
+        ui.onNodeWithText("Poista ${first.exercises.first().name}").assertDoesNotExist()
         clickWhenReady(ui(R.string.add_exercise))
         clickWhenReady(ui(R.string.all))
         val libraryItem = hasText(ui(R.string.library)) and hasClickAction() and hasAnyAncestor(isPopup())
@@ -153,7 +146,7 @@ class ProgramNavigationFlowTest {
         clickWhenReady(ui(R.string.cancel))
         clickWhenReady(ui(R.string.discard))
         clickWhenReady("Muokkaa ohjelmaa")
-        ui.onNodeWithText("Poista ${second.exercises.first().name}").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Poista ${first.exercises.first().name}").performScrollTo().assertIsDisplayed()
         val snapshot = runBlocking { app.repository.snapshot() }
         assertEquals(emptyList<Any>(), snapshot.programDayOverrides)
         assertEquals(3, snapshot.programEnrollment?.phaseWeek)

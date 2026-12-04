@@ -28,7 +28,7 @@ datastore-preferences = { module = "androidx.datastore:datastore-preferences", v
 android-security-lints = { module = "com.android.security.lint:lint", version = "1.0.4" }
 # Compose rules 0.5 and later require Detekt 2, which is still in alpha.
 #noinspection NewerVersionAvailable
-compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version = "0.4.28" }
+compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version = "0.6.10" }
 compose-rules-ktlint = { module = "io.nlopez.compose.rules:ktlint", version = "0.6.8" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 compose-ui = { module = "androidx.compose.ui:ui" }
